@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b12" />
+  <title>ARAÑA KLANN V7 — Simulación 3D Interactiva (2× N20 1000 RPM • 3.67:1 • OLED 32°)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b12'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%2338bdf8'/%3E%3Cpath d='M20 26L6 16M20 32L4 32M20 38L6 48M44 26L58 16M44 32L60 32M44 38L58 48' stroke='%2310b981' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: rgba(12, 18, 30, 0.92);
+      --border: rgba(56, 189, 248, 0.35);
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+    }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      background: var(--bg); color: var(--text); overflow: hidden;
+      height: 100%; width: 100%; overscroll-behavior: none;
+    }
+    #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
+    #canvas-wrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* Loading Overlay */
+    #loader-overlay {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: radial-gradient(circle at center, rgba(16, 26, 44, 0.95), rgba(7, 11, 18, 0.99));
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #loader-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-title { font-size: 16px; font-weight: 800; letter-spacing: 0.4px; color: #fff; text-align: center; padding: 0 16px; }
+    .loader-bar-wrap { width: min(260px, 72vw); height: 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+    #loader-bar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.15s ease; }
+    #loader-text { font-size: 11.5px; color: var(--muted); text-align: center; padding: 0 16px; }
+
+    /* Mobile top bar (shown on <= 960px) */
+    .mobile-bar {
+      display: none;
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      z-index: 30;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .mobile-bar button {
+      pointer-events: auto;
+      flex: 0 0 auto;
+      padding: 7px 11px;
+      font-size: 11.5px;
+      border-radius: 99px;
+      background: rgba(12, 18, 30, 0.9);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .mobile-title-pill {
+      pointer-events: auto;
+      font-size: 11px; font-weight: 800; color: #fff;
+      padding: 7px 12px; border-radius: 99px;
+      background: rgba(12, 18, 30, 0.9); border: 1px solid var(--border);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .hud-left {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      width: 370px; max-height: calc(100vh - 24px);
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px 15px;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+      z-index: 20;
+    }
+    .hud-right {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      width: 350px; max-height: calc(100vh - 24px);
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px 15px;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+      z-index: 20;
+    }
+
+    .badge-v7 {
+      display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.7px;
+      padding: 2px 7px; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #10b981);
+      color: #031914; margin-left: 5px; vertical-align: middle;
+    }
+    h1 { font-size: 14.5px; font-weight: 800; color: #fff; margin-bottom: 3px; }
+    .subtitle { font-size: 10.3px; color: var(--muted); margin-bottom: 9px; }
+    h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.85px; color: var(--accent); margin: 9px 0 5px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 3px; }
+
+    .status-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 10px; border-radius: 8px; font-size: 10.2px; font-weight: 700;
+      margin-bottom: 8px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 6px; box-shadow: 0 0 8px var(--green); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+    .metric-card {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 6px 8px;
+    }
+    .metric-card.highlight { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.45); }
+    .metric-label { font-size: 9.5px; color: var(--muted); }
+    .metric-val { font-size: 12.2px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .metric-sub { font-size: 9.2px; color: #7dd3fc; margin-top: 1px; }
+
+    .ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; font-size: 11.4px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; margin: 5px 0; }
+    button {
+      flex: 1; min-width: 60px; padding: 6px 7px; font-size: 10.6px; font-weight: 700;
+      border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.92); color: var(--text); cursor: pointer; transition: 0.15s;
+    }
+    button:hover { background: rgba(56, 189, 248, 0.24); border-color: var(--accent); }
+    button.active { background: var(--accent); color: #041320; border-color: var(--accent); }
+
+    label.toggle { display: flex; align-items: center; gap: 7px; font-size: 10.9px; color: #cbd5e1; margin: 4px 0; cursor: pointer; }
+    label.toggle input { accent-color: var(--accent); }
+
+    .gait-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 3px; }
+    .foot-ind {
+      text-align: center; padding: 3.5px 2px; border-radius: 5px; font-size: 9.6px; font-weight: 700;
+      background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid transparent;
+    }
+    .foot-ind.stance { background: rgba(16,185,129,0.24); color: #6ee7b7; border-color: rgba(16,185,129,0.65); }
+
+    .spec-table { width: 100%; border-collapse: collapse; font-size: 10.3px; margin-top: 3px; }
+    .spec-table td { padding: 3px 2px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .spec-table td:last-child { text-align: right; font-weight: 700; color: #fff; }
+    .spec-good { color: #4ade80 !important; }
+
+    .y-table { width: 100%; border-collapse: collapse; font-size: 9.3px; margin-top: 3px; color: #cbd5e1; }
+    .y-table th { text-align: left; color: var(--muted); padding: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .y-table td { padding: 2.2px 2px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+
+    .bottom-hint {
+      position: fixed;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%);
+      background: rgba(12,18,30,0.88); border: 1px solid var(--border);
+      padding: 5px 14px; border-radius: 20px; font-size: 10.5px; color: var(--muted);
+      pointer-events: none; white-space: nowrap; max-width: calc(100vw - 24px);
+      overflow: hidden; text-overflow: ellipsis; z-index: 15;
+    }
+
+    @media (max-width: 960px) {
+      .mobile-bar { display: flex; }
+      .hud-left, .hud-right {
+        top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+        left: max(10px, env(safe-area-inset-left));
+        right: max(10px, env(safe-area-inset-right));
+        width: auto;
+        max-height: calc(100vh - 108px);
+        display: none;
+      }
+      .hud-left.open, .hud-right.open { display: block; }
+      .bottom-hint { font-size: 9.8px; padding: 5px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loader-overlay">
+    <div class="loader-title">ARAÑA KLANN V7 • Cargando modelo 3D...</div>
+    <div class="loader-bar-wrap"><div id="loader-bar"></div></div>
+    <div id="loader-text">Iniciando escena Three.js y geometrías STL...</div>
+  </div>
+
+  <!-- Mobile Top Bar -->
+  <div class="mobile-bar">
+    <button id="mob-ctrl">⚙ Controles</button>
+    <div class="mobile-title-pill">KLANN V7 • 3.67:1</div>
+    <button id="mob-info">📊 Métricas</button>
+  </div>
+
+  <!-- Left HUD -->
+  <div class="hud-left" id="hud-left">
+    <h1>ARAÑA KLANN V7 <span class="badge-v7">2× N20 1000 RPM • 3.67:1</span></h1>
+    <div class="subtitle">Tracción Diferencial 2 Etapas (12T→24T/12T→22T) • Patas Tuck-In Ultra-Planas • OLED 32° • Rayos Ø2 mm</div>
+
+    <div class="status-pill">
+      <span><span class="dot"></span>BOOLEANO: <span id="bool-vol">0.0000 mm³</span></span>
+      <span id="conn-pct">GRAFO CONEXO 100%</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="metric-card">
+        <div class="metric-label">Envolvente Máx (≤200)</div>
+        <div class="metric-val" id="env-val">-- × -- mm</div>
+        <div class="metric-sub" id="clr-val">Despeje: 28.0 mm • Luz: 0.35 mm</div>
+      </div>
+      <div class="metric-card highlight">
+        <div class="metric-label">Peso RTR / Velocidad 6V</div>
+        <div class="metric-val" id="rtr-pill">-- g • -- cm/s</div>
+        <div class="metric-sub" id="speed-6v">272.7 RPM (4.55 pasos/s)</div>
+      </div>
+    </div>
+
+    <h2>Control 2× N20 1000 RPM → 272.7 RPM (3.67:1)</h2>
+    <div class="btn-row">
+      <button id="btn-play" class="active">⏸ Pausar</button>
+      <button id="btn-step">⏭ +15°</button>
+      <button id="btn-mode">🏃 Caminando</button>
+    </div>
+
+    <div class="ctrl-row">
+      <span>Cigüeñales 22T (3.67:1):</span>
+      <strong id="rpm-label" style="color:var(--accent)">273 RPM</strong>
+    </div>
+    <input id="rpm-slider" type="range" min="20" max="320" step="5" value="273" />
+    <div class="ctrl-row" style="font-size:11px;color:var(--muted);">
+      <span id="theta-val">θ = 0.0° | N20: 1000 RPM</span>
+      <strong id="speed-label" style="color:#4ade80">-- cm/s</strong>
+    </div>
+    <div class="ctrl-row" style="font-size:10.3px;color:var(--muted);margin-top:0;">
+      <span id="dist-val">Recorrido pista: 0.00 m</span>
+      <span id="lap-pct">0% de 12 m</span>
+    </div>
+
+    <h2>Vistas de Inspección 3D</h2>
+    <div class="btn-row">
+      <button data-cam="iso" class="active">3D Iso</button>
+      <button data-cam="side">Lateral (Pata)</button>
+      <button data-cam="gearbox">Zoom 2 Etapas</button>
+      <button data-cam="oled">Frontal OLED</button>
+    </div>
+
+    <h2>Capas Visuales V7</h2>
+    <label class="toggle"><input type="checkbox" id="chk-xray" /> Chasis translúcido (ver 2× N20, 24T/12T y LiPo 2S)</label>
+    <label class="toggle"><input type="checkbox" id="chk-walls" checked /> Mostrar paredes con cubos integrados Ø5.60 mm</label>
+    <label class="toggle"><input type="checkbox" id="chk-caps" checked /> Mostrar rayos Ø2.0 mm + tapones collarín naranjas</label>
+    <label class="toggle"><input type="checkbox" id="chk-elec" checked /> Mostrar OLED 32° + ESP32 38p / TB6612 / Mini-360</label>
+    <label class="toggle"><input type="checkbox" id="chk-box" checked /> Caja límite estricta 200 × 200 mm</label>
+    <label class="toggle"><input type="checkbox" id="chk-trails" checked /> Trayectoria ultra-plana (&lt;1.2 mm en &gt;55% ciclo)</label>
+    <label class="toggle"><input type="checkbox" id="chk-poly" checked /> Polígono de soporte tetrápode</label>
+
+    <h2>Plan de Corte Rayos Ø2.0 mm</h2>
+    <table class="y-table" id="spoke-table-body">
+      <thead><tr><th>Grupo</th><th>Long.</th><th>Cant.</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Right HUD -->
+  <div class="hud-right" id="hud-right">
+    <h2 style="margin-top:0">Apoyo Tetrápode Alternado 180°</h2>
+    <div style="font-size:9.8px;color:var(--muted);margin-bottom:2px;">Banco Izquierdo (+Y, Motor N20 #1):</div>
+    <div class="gait-bar">
+      <div class="foot-ind" id="ind-L1">L1 (0°)</div>
+      <div class="foot-ind" id="ind-L2">L2 (180°)</div>
+      <div class="foot-ind" id="ind-L3">L3 (180°)</div>
+      <div class="foot-ind" id="ind-L4">L4 (0°)</div>
+    </div>
+    <div style="font-size:9.8px;color:var(--muted);margin:5px 0 2px;">Banco Derecho (-Y, Motor N20 #2):</div>
+    <div class="gait-bar">
+      <div class="foot-ind" id="ind-R1">R1 (180°)</div>
+      <div class="foot-ind" id="ind-R2">R2 (0°)</div>
+      <div class="foot-ind" id="ind-R3">R3 (0°)</div>
+      <div class="foot-ind" id="ind-R4">R4 (180°)</div>
+    </div>
+
+    <h2>Desglose de Peso V7 (Ultra-Ligera Carrera)</h2>
+    <table class="spec-table">
+      <tr><td>PLA FDM (chasis + 16 eng. + patas aligeradas + tapones)</td><td id="w-pla">-- g</td></tr>
+      <tr><td>Rayos bicicleta Ø2.0 mm (acero baja fricción)</td><td id="w-steel">-- g</td></tr>
+      <tr><td>2× Motorreductores N20 (6V, 1000 RPM)</td><td>20.0 g</td></tr>
+      <tr><td>1× LiPo 2S 850 mAh (76.5×18.5×16.5 bahía)</td><td>48.0 g</td></tr>
+      <tr><td>ESP32 38p + TB6612 + Mini-360 + MPU6050 + OLED</td><td>29.0 g</td></tr>
+      <tr><td><strong>PESO TOTAL RTR V7</strong></td><td id="w-total" class="spec-good">-- g</td></tr>
+    </table>
+
+    <h2>Cinemática Ultra-Plana y Velocidad (272.7 RPM)</h2>
+    <table class="spec-table">
+      <tr><td>Variación vertical en apoyo (&lt; 1.2 mm)</td><td id="flat-val" class="spec-good">-- mm / --%</td></tr>
+      <tr><td>Postura tuck-in (∠BCP / tuck)</td><td id="ang-val" class="spec-good">--° / +-- mm</td></tr>
+      <tr><td>Zancada plana / Elevación pie</td><td id="stride-val">-- mm / -- mm</td></tr>
+      <tr><td>Despeje al suelo (≥ 26 mm)</td><td id="belly-val" class="spec-good">28.0 mm ✓</td></tr>
+      <tr><td>Pista 5 m / 12 m (@ 272.7 RPM)</td><td id="track-time" class="spec-good">-- s / -- s</td></tr>
+      <tr><td>Autonomía LiPo 2S 850 mAh</td><td id="bat-time">-- min</td></tr>
+    </table>
+
+    <h2>Auditoría Booleana + Grafo Conexo (OCP)</h2>
+    <div id="audit-detail" style="font-size:10.1px;line-height:1.48;color:#94a3b8;">
+      Cargando métricas desde <code>./spider_metrics_klann.json</code>...
+    </div>
+  </div>
+
+  <div class="bottom-hint">1 dedo: rotar • 2 dedos: zoom / mover • Botones superiores para Controles y Métricas</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+    const hudLeft = document.getElementById('hud-left');
+    const hudRight = document.getElementById('hud-right');
+    const mobCtrl = document.getElementById('mob-ctrl');
+    const mobInfo = document.getElementById('mob-info');
+    mobCtrl.addEventListener('click', () => {
+      const willOpen = !hudLeft.classList.contains('open');
+      hudLeft.classList.toggle('open', willOpen);
+      hudRight.classList.remove('open');
+      mobCtrl.classList.toggle('active', willOpen);
+      mobInfo.classList.remove('active');
+    });
+    mobInfo.addEventListener('click', () => {
+      const willOpen = !hudRight.classList.contains('open');
+      hudRight.classList.toggle('open', willOpen);
+      hudLeft.classList.remove('open');
+      mobInfo.classList.toggle('active', willOpen);
+      mobCtrl.classList.remove('active');
+    });
+
+    function setPlaneMatrix(obj, ox, oy, oz, xDir, normal) {
+      const yx = normal[1] * xDir[2] - normal[2] * xDir[1];
+      const yy = normal[2] * xDir[0] - normal[0] * xDir[2];
+      const yz = normal[0] * xDir[1] - normal[1] * xDir[0];
+      const m = new THREE.Matrix4();
+      m.set(xDir[0], yx, normal[0], ox,  xDir[1], yy, normal[1], oy,  xDir[2], yz, normal[2], oz,  0, 0, 0, 1);
+      obj.matrixAutoUpdate = false;
+      obj.matrix.copy(m);
+    }
+
+    function placeWallOnBand(obj, z0, yS, band) {
+      if (yS > 0) setPlaneMatrix(obj, 0, band[0], z0, [-1, 0, 0], [0, 1, 0]);
+      else        setPlaneMatrix(obj, 0, -band[0], z0, [1, 0, 0], [0, -1, 0]);
+    }
+    function placeSymLink(obj, ox, oz, ang, yS, band, bossInward = false) {
+      const xd = [Math.cos(ang), 0, Math.sin(ang)];
+      if (!bossInward) setPlaneMatrix(obj, ox, yS > 0 ? band[0] : -band[0], oz, xd, [0, yS, 0]);
+      else             setPlaneMatrix(obj, ox, yS > 0 ? band[1] : -band[1], oz, xd, [0, -yS, 0]);
+    }
+    function placeFlatLink(obj, ox, oz, ang, yS, band, flipY = false) {
+      const xd = [Math.cos(ang), 0, Math.sin(ang)];
+      const yMax = yS > 0 ? band[1] : -band[0];
+      const yMin = yS > 0 ? band[0] : -band[1];
+      if (!flipY) setPlaneMatrix(obj, ox, yMax, oz, xd, [0, -1, 0]);
+      else        setPlaneMatrix(obj, ox, yMin, oz, xd, [0,  1, 0]);
+    }
+
+    function cInt(p1, r1, p2, r2, branch) {
+      const dx = p2[0] - p1[0], dz = p2[1] - p1[1];
+      const d = Math.hypot(dx, dz);
+      const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+      const mx = p1[0] + a * (dx / d), mz = p1[1] + a * (dz / d);
+      return [mx + branch * h * (-dz / d), mz + branch * h * (dx / d)];
+    }
+
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b12);
+    scene.fog = new THREE.Fog(0x070b12, 500, 1400);
+
+    const isMobile = window.innerWidth <= 960;
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 2200);
+    camera.position.set(isMobile ? 215 : 175, isMobile ? 142 : 118, isMobile ? 225 : 185);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = true;
+    controls.enableZoom = true;
+    controls.minDistance = 55;
+    controls.maxDistance = 520;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    controls.target.set(0, 44, 0);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    dirLight.position.set(180, 310, 160);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+    const dCam = 165;
+    dirLight.shadow.camera.left = -dCam; dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam; dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    rim.position.set(-190, 110, -150);
+    scene.add(rim);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(2200, 2200),
+      new THREE.MeshStandardMaterial({ color: 0x0e1522, roughness: 0.9, metalness: 0.06 })
+    );
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+    const gridGroup = new THREE.Group();
+    const grid = new THREE.GridHelper(1200, 60, 0x334155, 0x1a2436);
+    grid.position.y = 0.15; gridGroup.add(grid); scene.add(gridGroup);
+
+    const limitGroup = new THREE.Group();
+    const limitWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(200, 96, 200)),
+      new THREE.LineDashedMaterial({ color: 0x10b981, dashSize: 6, gapSize: 4, transparent: true, opacity: 0.60 })
+    );
+    limitWire.computeLineDistances(); limitWire.position.set(0, 48, 0); limitGroup.add(limitWire);
+    limitGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-100, 0.4, -100), new THREE.Vector3(100, 0.4, -100),
+        new THREE.Vector3(100, 0.4, 100),   new THREE.Vector3(-100, 0.4, 100),
+        new THREE.Vector3(-100, 0.4, -100),
+      ]),
+      new THREE.LineBasicMaterial({ color: 0x22c55e })
+    ));
+    scene.add(limitGroup);
+
+    const robotRoot = new THREE.Group();
+    robotRoot.rotation.x = -Math.PI / 2;
+    scene.add(robotRoot);
+
+    const matChassis  = new THREE.MeshStandardMaterial({ color: 0x1e2532, roughness: 0.44, metalness: 0.25 });
+    const matDeck     = new THREE.MeshStandardMaterial({ color: 0x2a3548, roughness: 0.42, metalness: 0.26 });
+    const matWall     = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.44, metalness: 0.24 });
+    const matSpacer   = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.40, metalness: 0.20 });
+    const matPinion   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.34, metalness: 0.18 });
+    const matComp     = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.34, metalness: 0.18 });
+    const matGear22   = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.34, metalness: 0.16 });
+    const matCrank    = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.15 });
+    const matLegA     = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.36, metalness: 0.14 });
+    const matLegB     = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.36, metalness: 0.14 });
+    const matLowR     = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.38, metalness: 0.15 });
+    const matUpR      = new THREE.MeshStandardMaterial({ color: 0xc084fc, roughness: 0.36, metalness: 0.15 });
+    const matCoupler  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.36, metalness: 0.15 });
+    const matSteel    = new THREE.MeshStandardMaterial({ color: 0xd8e2ee, roughness: 0.22, metalness: 0.85 });
+    const matBrass    = new THREE.MeshStandardMaterial({ color: 0xd9b33a, roughness: 0.28, metalness: 0.78 });
+    const matCap      = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.36, metalness: 0.12 });
+
+    const cadToThree = (x, y, z) => new THREE.Vector3(x, z, -y);
+    const loader = new STLLoader();
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderText = document.getElementById('loader-text');
+    const loaderOverlay = document.getElementById('loader-overlay');
+
+    let loadedAssets = 0;
+    const totalAssets = 18;
+    const bumpProgress = (label) => {
+      loadedAssets += 1;
+      const pct = Math.min(100, Math.round((loadedAssets / totalAssets) * 100));
+      loaderBar.style.width = `${pct}%`;
+      loaderText.textContent = `Cargando ${label} (${loadedAssets}/${totalAssets})...`;
+    };
+    const loadSTL = (file) => new Promise((resolve, reject) => {
+      loader.load(`./${file}`, (geo) => { bumpProgress(file); resolve(geo); }, undefined, reject);
+    });
+
+    let CFG = null, KIN = null, YTAB = null;
+    let Z_CRK = 47.06, Z_CMP = 62.36, Z_N20 = 55.50, X_N20 = 14.68, ADV_REAL_MM = 60.5, RATIO_TOT = 3.667;
+    const wallNodes = [], capNodes = [], elecNodes = [], gearRigs = [], legRigs = [];
+    const trailsGroup = new THREE.Group();
+    robotRoot.add(trailsGroup);
+
+    const polyGeo = new THREE.BufferGeometry();
+    const polyMesh = new THREE.Mesh(polyGeo, new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.20, side: THREE.DoubleSide }));
+    polyMesh.position.y = 0.32; scene.add(polyMesh);
+    const polyOutline = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4ade80 }));
+    polyOutline.position.y = 0.48; scene.add(polyOutline);
+    const ringGeo = new THREE.RingGeometry(2.6, 4.6, 20); ringGeo.rotateX(-Math.PI / 2);
+
+    function solveKlannV7(cx, zCrk, thWorld, dirX) {
+      const lCrk = CFG.l_crank_mm;
+      const o6d = [CFG.o6_dx_mm, CFG.o6_dz_mm];
+      const o4d = [CFG.o4_dx_mm, CFG.o4_dz_mm];
+      const lAb = CFG.l_ab_mm, lBc = CFG.l_bc_mm;
+      const lO6b = CFG.l_o6b_mm, lO4d = CFG.l_o4d_mm, lCd = CFG.l_cd_mm;
+      const lTib = CFG.l_tibia_mm;
+      const bend = (CFG.coupler_bend_deg * Math.PI) / 180;
+      const al = (CFG.tibia_tuck_deg * Math.PI) / 180;
+
+      const thL = dirX < 0 ? thWorld : (Math.PI - thWorld);
+      const Al = [lCrk * Math.cos(thL), lCrk * Math.sin(thL)];
+      const Bl = cInt(Al, lAb, o6d, lO6b, -1);
+      const ux = (Bl[0] - Al[0]) / lAb, uz = (Bl[1] - Al[1]) / lAb;
+      const cb = Math.cos(bend), sb = Math.sin(bend);
+      const Cl = [Bl[0] + lBc * (cb * ux - sb * uz), Bl[1] + lBc * (sb * ux + cb * uz)];
+      const Dl = cInt(Cl, lCd, o4d, lO4d, +1);
+      const udx = (Cl[0] - Dl[0]) / lCd, udz = (Cl[1] - Dl[1]) / lCd;
+      const vdx = -udz, vdz = udx;
+      const Pl = [Cl[0] + lTib * (Math.cos(al) * udx + Math.sin(al) * vdx), Cl[1] + lTib * (Math.cos(al) * udz + Math.sin(al) * vdz)];
+
+      const sx = -dirX;
+      const mp = (pt) => [cx + sx * pt[0], zCrk + pt[1]];
+      return { O2: mp([0, 0]), O4: mp(o4d), O6: mp(o6d), A: mp(Al), B: mp(Bl), C: mp(Cl), D: mp(Dl), P: mp(Pl) };
+    }
+
+    async function initRobot() {
+      const res = await fetch('./spider_metrics_klann.json');
+      if (!res.ok) throw new Error(`HTTP ${res.status} cargando ./spider_metrics_klann.json`);
+      const data = await res.json();
+      bumpProgress('spider_metrics_klann.json');
+
+      KIN = data.kinematics; CFG = KIN.params; YTAB = KIN.axial_y_table;
+      Z_CRK = KIN.z_crank_mm; Z_CMP = KIN.z_compound_mm; Z_N20 = KIN.z_n20_mm; X_N20 = KIN.n20_x_offset_mm;
+      RATIO_TOT = KIN.total_gear_ratio;
+
+      const wb = data.weight_breakdown_g, ba = data.boolean_audit, ga = ba.graph_audit, rp = data.race_performance;
+      const duty = KIN.stance_duty_pct / 100.0;
+      ADV_REAL_MM = (KIN.stride_length_mm / duty) * 0.92;
+
+      document.getElementById('bool-vol').textContent = `${ba.max_boolean_intersection_mm3.toFixed(4)} mm³`;
+      document.getElementById('conn-pct').textContent = `GRAFO ${ba.connectivity_pct.toFixed(0)}% (${ga.connected_nodes}/${ga.total_graph_nodes})`;
+      document.getElementById('env-val').textContent = `${KIN.max_envelope_length_mm.toFixed(1)} × ${KIN.max_envelope_width_mm.toFixed(1)} mm`;
+      document.getElementById('clr-val').textContent = `Despeje: ${KIN.ground_clearance_chassis_mm.toFixed(1)} mm • Luz: ${ga.max_axial_support_gap_mm.toFixed(2)} mm ✓`;
+      document.getElementById('rtr-pill').textContent = `${wb.total_rtr_g.toFixed(1)} g • ${rp.speed_real_cm_s.toFixed(1)} cm/s`;
+      document.getElementById('speed-6v').textContent = `${rp.crank_rpm_6v.toFixed(1)} RPM (${rp.steps_per_sec.toFixed(2)} pasos/s • ${RATIO_TOT.toFixed(2)}:1)`;
+
+      document.getElementById('w-pla').textContent = `${wb.pla_fdm_g.toFixed(1)} g`;
+      document.getElementById('w-steel').textContent = `${wb.spokes_steel_g.toFixed(1)} g (${data.spoke_cut_summary.raw_250mm_spokes_needed} rayos)`;
+      document.getElementById('w-total').textContent = `${wb.total_rtr_g.toFixed(1)} g`;
+      document.getElementById('flat-val').textContent = `${KIN.stance_vertical_var_mm.toFixed(2)} mm (<1.2) / ${KIN.stance_duty_pct.toFixed(1)}% ✓`;
+      document.getElementById('ang-val').textContent = `${KIN.knee_angle_BCP_mean_deg.toFixed(1)}° / +${KIN.tuck_in_mid_mm.toFixed(1)} mm`;
+      document.getElementById('stride-val').textContent = `${KIN.stride_length_mm.toFixed(1)} mm / ${KIN.lift_height_mm.toFixed(1)} mm`;
+      document.getElementById('belly-val').textContent = `${KIN.ground_clearance_chassis_mm.toFixed(1)} mm ✓`;
+      document.getElementById('track-time').textContent = `${rp.time_5m_s.toFixed(1)} s / ${rp.time_12m_s.toFixed(1)} s`;
+      document.getElementById('bat-time').textContent = `${rp.runtime_min_80dod.toFixed(1)} min`;
+
+      document.querySelector('#spoke-table-body tbody').innerHTML = data.spoke_cut_summary.cut_table.map(r =>
+        `<tr><td>${r.group.slice(0, 26)}</td><td><strong>${r.length_mm.toFixed(1)} mm</strong></td><td>×${r.qty}</td></tr>`
+      ).join('');
+
+      document.getElementById('audit-detail').innerHTML =
+        `• <strong>Dual N20 1000 RPM (3.67:1):</strong> 12T → 24T/12T → 22T (tracción diferencial)<br/>` +
+        `• Posiciones: <strong>${ba.angles_checked} (360°)</strong> | <strong>${ba.boolean_pairs_evaluated}</strong> pares B-Rep<br/>` +
+        `• Intersección máx.: <strong style="color:#4ade80">${ba.max_boolean_intersection_mm3.toFixed(4)} mm³</strong><br/>` +
+        `• Grafo único conexo: <strong style="color:#4ade80">${ga.connected_nodes}/${ga.total_graph_nodes} (${ba.connectivity_pct.toFixed(0)}%)</strong> • Luz: <strong>${ga.max_axial_support_gap_mm.toFixed(2)} mm</strong>`;
+
+      rpmSlider.value = Math.round(rp.crank_rpm_6v);
+      updateSpeedUI();
+
+      const [
+        geoBase, geoDeck, geoTray, geoClamp, geoPIn, geoPMed, geoPBIn, geoPBOut,
+        geoP12, geoComp, geoG22, geoCrk, geoLowR, geoUpR, geoCoup, geoLeg, geoCap
+      ] = await Promise.all([
+        loadSTL('chasis_base_klann.stl'),
+        loadSTL('placa_motores_oled.stl'),
+        loadSTL('bandeja_control_v7.stl'),
+        loadSTL('abrazadera_n20_klann.stl'),
+        loadSTL('pared_interna_klann.stl'),
+        loadSTL('pared_media_A_klann.stl'),
+        loadSTL('pared_B_in_klann.stl'),
+        loadSTL('pared_B_out_klann.stl'),
+        loadSTL('pinon_n20_12t.stl'),
+        loadSTL('engranaje_compuesto_24_12t.stl'),
+        loadSTL('engranaje_22t.stl'),
+        loadSTL('manivela_klann.stl'),
+        loadSTL('balancin_inferior_klann.stl'),
+        loadSTL('balancin_superior_klann.stl'),
+        loadSTL('biela_acopladora_klann.stl'),
+        loadSTL('pata_klann_v7.stl'),
+        loadSTL('tapon_rayo_2mm.stl'),
+      ]);
+
+      const mkSpokeWithCaps = (yIn, yOut) => {
+        const g = new THREE.Group();
+        const y0 = yIn - CFG.cap_pin_extra, y1 = yOut + CFG.cap_pin_extra;
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(CFG.spoke_r, CFG.spoke_r, y1 - y0, 10), matSteel);
+        sp.position.y = 0.5 * (y0 + y1);
+        const c1 = new THREE.Mesh(geoCap, matCap);
+        setPlaneMatrix(c1, 0, yIn - 0.05, 0, [1, 0, 0], [0, -1, 0]);
+        const c2 = new THREE.Mesh(geoCap, matCap);
+        setPlaneMatrix(c2, 0, yOut + 0.05, 0, [1, 0, 0], [0,  1, 0]);
+        g.add(sp, c1, c2);
+        robotRoot.add(g); capNodes.push(g);
+        return g;
+      };
+
+      const mkSpacer = (x, z, y0, y1) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(CFG.boss_od / 2, CFG.boss_od / 2, y1 - y0, 12), matSpacer);
+        m.position.set(x, 0.5 * (y0 + y1), z); robotRoot.add(m); wallNodes.push(m);
+      };
+
+      const baseM = new THREE.Mesh(geoBase, matChassis); baseM.position.set(0, 0, CFG.ground_clearance); baseM.castShadow = true; baseM.receiveShadow = true; robotRoot.add(baseM);
+      const deckM = new THREE.Mesh(geoDeck, matDeck);    deckM.position.set(0, 0, CFG.z_motor_deck_bot); deckM.castShadow = true; deckM.receiveShadow = true; robotRoot.add(deckM);
+      const trayM = new THREE.Mesh(geoTray, matDeck);    trayM.position.set(0, 0, CFG.z_ctrl_tray_bot);  trayM.castShadow = true; robotRoot.add(trayM); elecNodes.push(trayM);
+
+      const lipo = new THREE.Mesh(new THREE.BoxGeometry(CFG.lipo_l, CFG.lipo_w, CFG.lipo_h), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 }));
+      lipo.position.set(0, 0, CFG.ground_clearance + CFG.base_floor_t + CFG.lipo_h / 2); robotRoot.add(lipo);
+
+      for (const [xm, yDir] of [[-X_N20, 1], [X_N20, -1]]) {
+        const ym = yDir * CFG.n20_y_stagger;
+        const gb = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 10), matBrass); gb.position.set(xm, ym + yDir * 8.0, Z_N20); robotRoot.add(gb);
+        const cn = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 10), matSteel); cn.position.set(xm, ym - yDir * 4.5, Z_N20); robotRoot.add(cn);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 10, 12), matSteel); sh.position.set(xm, yDir * 18.5, Z_N20); robotRoot.add(sh);
+        const cl = new THREE.Mesh(geoClamp, matWall); cl.position.set(xm, ym, Z_N20 + 5.05); robotRoot.add(cl);
+      }
+
+      const tilt = (CFG.oled_tilt_deg * Math.PI) / 180;
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      const xF0 = 57.5, zF0 = CFG.z_motor_deck_bot + CFG.motor_deck_t;
+      const oledM = new THREE.Mesh(new THREE.BoxGeometry(CFG.oled_w, CFG.oled_h, 3.4), new THREE.MeshStandardMaterial({ color: 0x0b3b75, emissive: 0x062952, roughness: 0.3 }));
+      setPlaneMatrix(oledM, xF0 - 14.5 * st + 1.8 * ct, 0, zF0 + 14.5 * ct + 1.8 * st, [0, 1, 0], [ct, 0, st]);
+      robotRoot.add(oledM); elecNodes.push(oledM);
+
+      const zTop = CFG.z_ctrl_tray_bot + CFG.ctrl_tray_t;
+      const esp = new THREE.Mesh(new THREE.BoxGeometry(CFG.esp32_l, CFG.esp32_w, 5.5), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 }));
+      esp.position.set(-10, 0, zTop + 2.75); robotRoot.add(esp); elecNodes.push(esp);
+      const tb = new THREE.Mesh(new THREE.BoxGeometry(10, 18, 3.5), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4 }));
+      tb.position.set(25, 6, zTop + 1.75); robotRoot.add(tb); elecNodes.push(tb);
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 4.0), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4 }));
+      bk.position.set(25, -7.5, zTop + 2.0); robotRoot.add(bk); elecNodes.push(bk);
+
+      const zLow = CFG.ground_clearance + CFG.z_low_tie_loc;
+      const pi = YTAB.pared_interna, pm = YTAB.pared_media_A, bo = YTAB.pared_B_out;
+      for (const tx of [-CFG.chassis_tie_x, CFG.chassis_tie_x]) {
+        const gTie = mkSpokeWithCaps(-pi[1], pi[1]); gTie.position.set(tx, 0, zLow);
+      }
+      const hV = (CFG.z_ctrl_tray_bot + CFG.ctrl_tray_t) - CFG.ground_clearance;
+      for (const [vx, vy] of [[-35, -11.75], [-35, 11.75], [35, -11.75], [35, 11.75]]) {
+        const vs = new THREE.Mesh(new THREE.CylinderGeometry(CFG.spoke_r, CFG.spoke_r, hV, 10), matSteel);
+        vs.rotation.x = Math.PI / 2; vs.position.set(vx, vy, CFG.ground_clearance + hV / 2); robotRoot.add(vs); capNodes.push(vs);
+      }
+
+      const rCmp = +(CFG.z_crank_gear / CFG.z_comp_small);
+      const rN20 = -rCmp * (CFG.z_comp_big / CFG.z_n20_pinion);
+      const addGear = (geo, mat, ox, oz, yS, band, ratio, phaseOff = 0) => {
+        const m = new THREE.Mesh(geo, mat); m.castShadow = true; robotRoot.add(m);
+        gearRigs.push({ mesh: m, ox, oz, yS, band, ratio, phaseOff });
+      };
+
+      for (const yS of [+1, -1]) {
+        for (const [geo, key] of [[geoPIn, 'pared_interna'], [geoPMed, 'pared_media_A'], [geoPBIn, 'pared_B_in'], [geoPBOut, 'pared_B_out']]) {
+          const wm = new THREE.Mesh(geo, matWall); placeWallOnBand(wm, CFG.ground_clearance, yS, YTAB[key]);
+          wm.castShadow = true; wm.receiveShadow = true; robotRoot.add(wm); wallNodes.push(wm);
+        }
+        const xmN20 = yS > 0 ? -X_N20 : X_N20;
+        addGear(geoP12,  matPinion, xmN20, Z_N20, yS, YTAB.gear_stage1, rN20, 0);
+        addGear(geoComp, matComp,   0,     Z_CMP, yS, YTAB.gear_stage1, rCmp, Math.PI / 12);
+        addGear(geoG22,  matComp,   0,     Z_CRK, yS, YTAB.gear_train_A, -1.0, Math.PI / 22);
+        addGear(geoG22,  matComp,   0,     Z_CRK, yS, YTAB.gear_train_B, -1.0, Math.PI / 22);
+        for (const cx of [-CFG.crank_x, CFG.crank_x]) {
+          addGear(geoG22, matGear22, cx, Z_CRK, yS, YTAB.gear_train_A, 1.0, 0);
+          addGear(geoG22, matGear22, cx, Z_CRK, yS, YTAB.gear_train_B, 1.0, 0);
+        }
+        for (const zb of [Z_CRK, Z_CMP, zLow]) {
+          const ya = yS > 0 ? pi[0] : -bo[1], yb = yS > 0 ? bo[1] : -pi[0];
+          const g = mkSpokeWithCaps(ya, yb); g.position.set(0, 0, zb);
+          const s0 = yS > 0 ? pm[1] + 0.35 : -(YTAB.pared_B_in[0] - 0.35);
+          const s1 = yS > 0 ? YTAB.pared_B_in[0] - 0.35 : -(pm[1] + 0.35);
+          mkSpacer(0, zb, s0, s1);
+        }
+        for (const tx of [-CFG.chassis_tie_x, CFG.chassis_tie_x]) {
+          mkSpacer(tx, zLow, yS > 0 ? 14.85 : -16.65, yS > 0 ? 16.65 : -14.85);
+        }
+        for (const sx of [-CFG.crank_x, 0, CFG.crank_x]) {
+          mkSpacer(sx, Z_CRK, yS > 0 ? YTAB.gear_stage1[0] : -YTAB.gear_stage1[1], yS > 0 ? YTAB.gear_stage1[1] : -YTAB.gear_stage1[0]);
+        }
+        for (const [yIn, yp1] of [[pi[0], YTAB.A_plano1], [YTAB.pared_B_in[0], YTAB.B_plano1]]) {
+          const yOut = yp1[1] - CFG.cbore_depth;
+          const ya = yS > 0 ? yIn : -yOut, yb = yS > 0 ? yOut : -yIn;
+          for (const cx of [-CFG.crank_x, CFG.crank_x]) {
+            const gO2 = mkSpokeWithCaps(ya, yb); gO2.position.set(cx, 0, Z_CRK);
+          }
+        }
+      }
+
+      for (const [lname, yS, bank, cx, dirX, phDeg] of CFG.legs_spec) {
+        const yp0 = bank === 'A' ? pm : bo;
+        const yp1 = YTAB[`${bank}_plano1`], yp2 = YTAB[`${bank}_plano2`], yp3 = YTAB[`${bank}_plano3`], yp4 = YTAB[`${bank}_plano4`];
+        const crk  = new THREE.Mesh(geoCrk, matCrank);
+        const lowR = new THREE.Mesh(geoLowR, matLowR);
+        const coup = new THREE.Mesh(geoCoup, matCoupler);
+        const leg  = new THREE.Mesh(geoLeg, phDeg === 0 ? matLegA : matLegB);
+        const upR  = new THREE.Mesh(geoUpR, matUpR);
+        [crk, lowR, coup, leg, upR].forEach(m => { m.castShadow = true; m.receiveShadow = true; robotRoot.add(m); });
+
+        const mkLegSpoke = (yIn, yOut) => mkSpokeWithCaps(yS > 0 ? yIn : -yOut, yS > 0 ? yOut : -yIn);
+        const sol0 = solveKlannV7(cx, Z_CRK, 0, dirX);
+        const pO6 = mkLegSpoke(yp0[0], yp1[1] - CFG.cbore_depth); pO6.position.set(sol0.O6[0], 0, sol0.O6[1]);
+        const pO4 = mkLegSpoke(yp0[0], yp4[1]);                   pO4.position.set(sol0.O4[0], 0, sol0.O4[1]);
+        const pins = {
+          A: mkLegSpoke(yp1[0], yp2[1]), B: mkLegSpoke(yp1[0], yp2[1]),
+          C: mkLegSpoke(yp2[0], yp3[1]), D: mkLegSpoke(yp3[0], yp4[1]),
+        };
+
+        const footY = yS * 0.5 * (yp3[0] + yp3[1]);
+        const segPos = [], segCol = [];
+        const colSt = new THREE.Color(0x22c55e), colSw = new THREE.Color(0xf59e0b);
+        for (let deg = 0; deg < 360; deg += 3) {
+          const s1 = solveKlannV7(cx, Z_CRK, (deg * Math.PI) / 180, dirX);
+          const s2 = solveKlannV7(cx, Z_CRK, ((deg + 3) * Math.PI) / 180, dirX);
+          segPos.push(s1.P[0], footY, s1.P[1] - CFG.tip_radius_mm, s2.P[0], footY, s2.P[1] - CFG.tip_radius_mm);
+          const c = (s1.P[1] <= CFG.tip_radius_mm + 1.2 && s2.P[1] <= CFG.tip_radius_mm + 1.2) ? colSt : colSw;
+          segCol.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        }
+        const tGeo = new THREE.BufferGeometry();
+        tGeo.setAttribute('position', new THREE.Float32BufferAttribute(segPos, 3));
+        tGeo.setAttribute('color', new THREE.Float32BufferAttribute(segCol, 3));
+        trailsGroup.add(new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92 })));
+
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide }));
+        ring.visible = false; scene.add(ring);
+
+        legRigs.push({ lname, yS, bank, cx, dirX, phDeg, footY, yp1, yp2, yp3, yp4, crk, lowR, coup, leg, upR, pins, ring, ind: document.getElementById(`ind-${lname}`) });
+      }
+
+      updateKinematics(0);
+      loaderOverlay.classList.add('hidden');
+    }
+
+    let playing = true, walkingMode = true, rpm = 273, thetaRad = 0, traveledMM = 0;
+
+    function updateKinematics(theta) {
+      const stancePts = [];
+      for (const g of gearRigs) placeSymLink(g.mesh, g.ox, g.oz, theta * g.ratio + g.phaseOff, g.yS, g.band, false);
+
+      for (const lr of legRigs) {
+        const sol = solveKlannV7(lr.cx, Z_CRK, theta + (lr.phDeg * Math.PI) / 180, lr.dirX);
+        const flipM = (lr.dirX > 0);
+        placeSymLink(lr.crk,  lr.cx, Z_CRK, Math.atan2(sol.A[1] - Z_CRK, sol.A[0] - lr.cx), lr.yS, lr.yp1, false);
+        placeSymLink(lr.lowR, sol.O6[0], sol.O6[1], Math.atan2(sol.B[1] - sol.O6[1], sol.B[0] - sol.O6[0]), lr.yS, lr.yp1, false);
+        placeFlatLink(lr.coup, sol.A[0], sol.A[1], Math.atan2(sol.B[1] - sol.A[1], sol.B[0] - sol.A[0]), lr.yS, lr.yp2, flipM);
+        placeFlatLink(lr.leg,  sol.D[0], sol.D[1], Math.atan2(sol.C[1] - sol.D[1], sol.C[0] - sol.D[0]), lr.yS, lr.yp3, flipM);
+        placeSymLink(lr.upR,  sol.O4[0], sol.O4[1], Math.atan2(sol.D[1] - sol.O4[1], sol.D[0] - sol.O4[0]), lr.yS, lr.yp4, true);
+
+        lr.pins.A.position.set(sol.A[0], 0, sol.A[1]);
+        lr.pins.B.position.set(sol.B[0], 0, sol.B[1]);
+        lr.pins.C.position.set(sol.C[0], 0, sol.C[1]);
+        lr.pins.D.position.set(sol.D[0], 0, sol.D[1]);
+
+        const st = sol.P[1] <= CFG.tip_radius_mm + 1.3;
+        lr.ring.visible = st;
+        if (st) { const w = cadToThree(sol.P[0], lr.footY, 0.35); lr.ring.position.copy(w); stancePts.push(w); }
+        lr.ind.classList.toggle('stance', st);
+      }
+
+      if (stancePts.length >= 3 && document.getElementById('chk-poly').checked) {
+        const cx = stancePts.reduce((a, p) => a + p.x, 0) / stancePts.length;
+        const cz = stancePts.reduce((a, p) => a + p.z, 0) / stancePts.length;
+        stancePts.sort((a, b) => Math.atan2(a.z - cz, a.x - cx) - Math.atan2(b.z - cz, b.x - cx));
+        const verts = [];
+        for (let i = 1; i < stancePts.length - 1; i++) {
+          verts.push(stancePts[0].x,0,stancePts[0].z, stancePts[i].x,0,stancePts[i].z, stancePts[i+1].x,0,stancePts[i+1].z);
+        }
+        polyGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        polyOutline.geometry.setFromPoints(stancePts.map(p => new THREE.Vector3(p.x, 0, p.z)));
+        polyMesh.visible = true; polyOutline.visible = true;
+      } else {
+        polyMesh.visible = false; polyOutline.visible = false;
+      }
+
+      const degMod = (((theta * 180) / Math.PI) % 360 + 360) % 360;
+      document.getElementById('theta-val').textContent = `θ = ${degMod.toFixed(1)}° | N20: ${Math.round(rpm * RATIO_TOT)} RPM`;
+      const distM = traveledMM / 1000;
+      document.getElementById('dist-val').textContent = `Recorrido pista: ${distM.toFixed(2)} m`;
+      document.getElementById('lap-pct').textContent = `${Math.min(100, (distM / 12) * 100).toFixed(0)}% de 12 m`;
+    }
+
+    const btnPlay = document.getElementById('btn-play');
+    btnPlay.addEventListener('click', () => { playing = !playing; btnPlay.textContent = playing ? '⏸ Pausar' : '▶ Reanudar'; btnPlay.classList.toggle('active', playing); });
+    document.getElementById('btn-step').addEventListener('click', () => { playing = false; btnPlay.textContent = '▶ Reanudar'; btnPlay.classList.remove('active'); thetaRad += (15 * Math.PI) / 180; updateKinematics(thetaRad); });
+    const btnMode = document.getElementById('btn-mode');
+    btnMode.addEventListener('click', () => { walkingMode = !walkingMode; btnMode.textContent = walkingMode ? '🏃 Caminando' : '🔧 Banco Fijo'; });
+
+    const rpmSlider = document.getElementById('rpm-slider');
+    const updateSpeedUI = () => {
+      rpm = Number(rpmSlider.value);
+      document.getElementById('rpm-label').textContent = `${rpm} RPM`;
+      document.getElementById('speed-label').textContent = `${(((rpm / 60) * ADV_REAL_MM) / 10).toFixed(2)} cm/s`;
+    };
+    rpmSlider.addEventListener('input', updateSpeedUI);
+    updateSpeedUI();
+
+    document.getElementById('chk-walls').addEventListener('change', e => { for (const n of wallNodes) n.visible = e.target.checked; });
+    document.getElementById('chk-caps').addEventListener('change', e => { for (const n of capNodes) n.visible = e.target.checked; });
+    document.getElementById('chk-elec').addEventListener('change', e => { for (const n of elecNodes) n.visible = e.target.checked; });
+    document.getElementById('chk-box').addEventListener('change', e => limitGroup.visible = e.target.checked);
+    document.getElementById('chk-trails').addEventListener('change', e => trailsGroup.visible = e.target.checked);
+    document.getElementById('chk-poly').addEventListener('change', () => { if (CFG) updateKinematics(thetaRad); });
+    document.getElementById('chk-xray').addEventListener('change', e => {
+      for (const m of [matChassis, matDeck, matWall]) { m.transparent = e.target.checked; m.opacity = e.target.checked ? 0.22 : 1.0; m.needsUpdate = true; }
+    });
+
+    const camPresets = {
+      iso:     { pos: [175, 118, 185], target: [0, 44, 0] },
+      side:    { pos: [0, 48, 250],    target: [0, 44, 0] },
+      gearbox: { pos: [-45, 72, -100], target: [0, 54, -22] },
+      oled:    { pos: [160, 75, 65],   target: [35, 56, 0] },
+    };
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const c = camPresets[btn.dataset.cam];
+        camera.position.set(...c.pos); controls.target.set(...c.target); controls.update();
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (playing && legRigs.length > 0) {
+        thetaRad += ((rpm * 2 * Math.PI) / 60) * dt;
+        const vMMS = (rpm / 60) * ADV_REAL_MM;
+        if (walkingMode) { traveledMM += vMMS * dt; gridGroup.position.x = -(traveledMM % 20); }
+        updateKinematics(thetaRad);
+      }
+      controls.update(); renderer.render(scene, camera);
+    }
+
+    initRobot()
+      .then(() => animate())
+      .catch((err) => {
+        console.error(err);
+        loaderText.textContent = `Error cargando archivos: ${err.message}`;
+      });
+  </script>
+</body>
+</html>
