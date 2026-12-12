@@ -1,0 +1,492 @@
+{
+  "version": "V8_DFM_PLA_SingleStage1.5to1_TrussWalls_ESP32C3_3S",
+  "kinematics": {
+    "version": "V8_DFM_PLA_SingleStage1.5to1_TrussWalls_ESP32C3_3S",
+    "mechanism": "6-Bar Tuck-In Klann + Dual N20 Single-Stage Sandwich Gearbox (16T->24T, m=1.20, t=4.20) + 4 Truss Walls",
+    "grubler_dof": 1,
+    "grashof_s_plus_l_mm": 33.82,
+    "grashof_p_plus_q_mm": 35.3,
+    "grashof_crank_rocker_ok": true,
+    "transmission_angle_B_deg": [
+      46.6,
+      143.6
+    ],
+    "transmission_angle_D_deg": [
+      20.7,
+      66.3
+    ],
+    "zero_singularity_360_ok": true,
+    "coupler_angle_ABC_deg": 170.3,
+    "knee_angle_BCP_mean_deg": 88.9,
+    "knee_angle_BCP_mid_deg": 94.4,
+    "tuck_in_mid_mm": 8.29,
+    "tibia_tuck_in_ok": true,
+    "tip_radius_mm": 3.5,
+    "l_crank_mm": 7.45,
+    "stride_length_mm": 37.47,
+    "stance_duty_pct": 56.9,
+    "stance_vertical_var_mm": 1.126,
+    "ultra_flat_ok": true,
+    "lift_height_mm": 10.55,
+    "z_crank_mm": 47.04,
+    "z_n20_mm": 58.6,
+    "crank_x_mm": 21.261,
+    "gear_cd_nom_mm": 24.0,
+    "gear_cd_pla_mm": 24.2,
+    "total_gear_ratio": 1.5,
+    "total_gears_count": 6,
+    "crank_rpm_nominal": 200.0,
+    "steps_per_sec": 3.33,
+    "ground_clearance_chassis_mm": 28.0,
+    "max_envelope_length_mm": 154.22,
+    "max_envelope_width_mm": 125.1,
+    "envelope_within_200x200": true,
+    "axial_y_table": {
+      "core_chassis": [
+        0.0,
+        16.5
+      ],
+      "A_plano4": [
+        19.0,
+        21.6
+      ],
+      "A_plano3": [
+        21.95,
+        24.95
+      ],
+      "A_plano2": [
+        25.3,
+        27.9
+      ],
+      "A_plano1": [
+        28.25,
+        31.85
+      ],
+      "pared_A_in_boss": [
+        32.2,
+        34.4
+      ],
+      "pared_A_in": [
+        34.4,
+        37.2
+      ],
+      "gear_stage": [
+        37.55,
+        41.75
+      ],
+      "pared_B_out": [
+        42.1,
+        44.9
+      ],
+      "pared_B_out_boss": [
+        44.9,
+        47.1
+      ],
+      "B_plano1": [
+        47.45,
+        51.05
+      ],
+      "B_plano2": [
+        51.4,
+        54.0
+      ],
+      "B_plano3": [
+        54.35,
+        57.35
+      ],
+      "B_plano4": [
+        57.7,
+        60.3
+      ]
+    },
+    "pla_dfm_tolerances_mm": {
+      "moving_joint_diametral_clr": 0.3,
+      "moving_joint_bore_d": 2.3,
+      "axial_clearance": 0.35,
+      "transition_fit_clr": 0.12,
+      "n20_d_bore_d": 3.12,
+      "n20_d_flat_h": 2.62,
+      "spoke_dd_bore_d": 2.12,
+      "spoke_dd_flat_w": 1.62,
+      "gear_module": 1.2,
+      "gear_thickness": 4.2,
+      "gear_cd_allowance": 0.2,
+      "gear_backlash": 0.14,
+      "elephant_chamfer": 0.4,
+      "min_structural_wall": 2.6,
+      "truss_internal_fillet_r": 1.6,
+      "elec_perimetral_clr": 0.45,
+      "lipo_perimetral_clr": 0.5
+    },
+    "params": {
+      "pla_density_g_cm3": 1.24,
+      "filament_cost_usd_kg": 20.0,
+      "nozzle_d_mm": 0.4,
+      "layer_h_mm": 0.2,
+      "min_wall_mm": 2.6,
+      "truss_fillet_r": 1.6,
+      "tip_radius_mm": 3.5,
+      "heatshrink_collar_len": 6.0,
+      "l_crank_mm": 7.45,
+      "o6_dx_mm": -25.85,
+      "o6_dz_mm": -5.2,
+      "o4_dx_mm": -19.9,
+      "o4_dz_mm": 13.1,
+      "l_ab_mm": 24.6,
+      "l_bc_mm": 13.85,
+      "coupler_bend_deg": 9.65,
+      "l_o6b_mm": 10.7,
+      "l_o4d_mm": 17.9,
+      "l_cd_mm": 29.6,
+      "l_tibia_mm": 45.6,
+      "tibia_tuck_deg": 27.9,
+      "n20_rpm_rated": 300.0,
+      "gear_module": 1.2,
+      "gear_pressure_deg": 20.0,
+      "gear_thickness_mm": 4.2,
+      "gear_backlash_mm": 0.14,
+      "gear_cd_allowance_mm": 0.2,
+      "gear_top_chamfer_mm": 0.3,
+      "z_n20_pinion": 16,
+      "z_crank_gear": 24,
+      "spoke_d": 2.0,
+      "spoke_r": 0.99,
+      "joint_diametral_clr": 0.3,
+      "axial_clearance": 0.35,
+      "transition_fit_clr": 0.12,
+      "n20_shaft_d": 3.0,
+      "n20_shaft_flat": 2.5,
+      "n20_shaft_r": 1.48,
+      "n20_pilot_bore_d": 3.35,
+      "spoke_dd_flat_nom": 1.5,
+      "spoke_press_d": 1.98,
+      "cap_od": 5.8,
+      "cap_t": 2.0,
+      "cap_slot_w": 0.45,
+      "cap_entry_chamfer": 0.4,
+      "cap_pin_extra": 2.25,
+      "boss_od": 5.8,
+      "cbore_d": 6.2,
+      "cbore_depth": 2.15,
+      "elephant_chamfer": 0.4,
+      "m2_free_d": 2.25,
+      "m2_oled_d": 2.05,
+      "m25_free_d": 2.75,
+      "m25_head_d": 5.0,
+      "elec_clearance_mm": 0.45,
+      "lipo_clearance_mm": 0.5,
+      "lipo_l": 69.0,
+      "lipo_w": 22.0,
+      "lipo_h": 19.0,
+      "esp32_c3_l": 22.5,
+      "esp32_c3_w": 18.0,
+      "mpu6050_l": 21.0,
+      "mpu6050_w": 16.0,
+      "tb6612_l": 20.5,
+      "tb6612_w": 20.5,
+      "buck_l": 22.0,
+      "buck_w": 17.0,
+      "bulk_cap_d": 10.0,
+      "bulk_cap_l": 13.5,
+      "oled_w": 27.5,
+      "oled_h": 27.8,
+      "oled_tilt_deg": 25.0,
+      "ground_clearance": 28.0,
+      "base_floor_t": 2.8,
+      "z_motor_deck_bot": 51.0,
+      "motor_deck_t": 2.6,
+      "z_n20_center": 58.6,
+      "n20_body_y_center": 21.0,
+      "z_ctrl_tray_bot": 69.0,
+      "ctrl_tray_t": 4.4,
+      "core_length": 88.0,
+      "core_width": 33.0,
+      "tie_low_z_world": 28.6,
+      "tie_hi_x": 7.2,
+      "tie_hi_z_world": 71.2,
+      "legs_spec": [
+        [
+          "L1",
+          1,
+          "A",
+          -1,
+          -1,
+          0.0
+        ],
+        [
+          "L2",
+          1,
+          "B",
+          -1,
+          -1,
+          180.0
+        ],
+        [
+          "L3",
+          1,
+          "A",
+          1,
+          1,
+          180.0
+        ],
+        [
+          "L4",
+          1,
+          "B",
+          1,
+          1,
+          0.0
+        ],
+        [
+          "R1",
+          -1,
+          "A",
+          -1,
+          -1,
+          180.0
+        ],
+        [
+          "R2",
+          -1,
+          "B",
+          -1,
+          -1,
+          0.0
+        ],
+        [
+          "R3",
+          -1,
+          "A",
+          1,
+          1,
+          0.0
+        ],
+        [
+          "R4",
+          -1,
+          "B",
+          1,
+          1,
+          180.0
+        ]
+      ]
+    }
+  },
+  "boolean_audit": {
+    "angles_checked": 12,
+    "boolean_pairs_evaluated": 2127,
+    "max_boolean_intersection_mm3": 0.0008,
+    "zero_intersection_ok": true,
+    "worst_boolean_pair": "LowR_L1 x CapOut_L1_C @ 0 deg (0.0008 mm3)",
+    "connectivity_pct": 100.0,
+    "connectivity_ok": true,
+    "graph_audit": {
+      "total_graph_nodes": 53,
+      "connected_nodes": 53,
+      "single_connected_component_ok": true,
+      "unvisited_nodes": [],
+      "links_checked": 20,
+      "all_links_ge_2_pins_ok": true,
+      "pins_checked": 26,
+      "all_pins_ge_2_holes_ok": true,
+      "max_axial_support_gap_mm": 0.35,
+      "axial_gap_le_040_ok": true
+    }
+  },
+  "bom": [
+    {
+      "file": "chasis_base_klann",
+      "description": "Base chasis ventilada Tattu 3S 550 mAh (71x23x20 int) + XT30 libre + velcro",
+      "qty": 1,
+      "unit_vol_cm3": 19.7749,
+      "total_vol_cm3": 19.775,
+      "solid_mass_g": 24.52
+    },
+    {
+      "file": "placa_motores_oled",
+      "description": "Placa 2x N20 sim\u00e9tricos en X=0 + cuna cap 470uF + visor OLED 0.96 a 25 deg",
+      "qty": 1,
+      "unit_vol_cm3": 14.8538,
+      "total_vol_cm3": 14.854,
+      "solid_mass_g": 18.42
+    },
+    {
+      "file": "bandeja_electronica_v8",
+      "description": "Bandeja electr\u00f3nica (+0.45 mm): ESP32-C3 + MPU-6050 + TB6612FNG + Buck 5V",
+      "qty": 1,
+      "unit_vol_cm3": 10.2821,
+      "total_vol_cm3": 10.282,
+      "solid_mass_g": 12.75
+    },
+    {
+      "file": "abrazadera_n20_klann",
+      "description": "Abrazadera motor N20 (M2, t=2.6 mm)",
+      "qty": 2,
+      "unit_vol_cm3": 0.7944,
+      "total_vol_cm3": 1.589,
+      "solid_mass_g": 1.97
+    },
+    {
+      "file": "pared_celosia_klann",
+      "description": "Pared lateral celos\u00eda triangulada (R=1.6 mm, t=2.8, 6 cubos \u00d85.80x2.20 mm)",
+      "qty": 4,
+      "unit_vol_cm3": 5.8496,
+      "total_vol_cm3": 23.398,
+      "solid_mass_g": 29.01
+    },
+    {
+      "file": "pinon_n20_16t",
+      "description": "Pi\u00f1\u00f3n motor N20 16T (m=1.20, 20\u00b0, t=4.20, bl=0.14, eje D \u00d83.12/2.62 mm)",
+      "qty": 2,
+      "unit_vol_cm3": 1.1161,
+      "total_vol_cm3": 2.232,
+      "solid_mass_g": 2.77
+    },
+    {
+      "file": "engranaje_24t",
+      "description": "Engranaje cig\u00fce\u00f1al 24T (m=1.20, 20\u00b0, t=4.20, bl=0.14, Doble-D \u00d82.12/1.62)",
+      "qty": 4,
+      "unit_vol_cm3": 2.2302,
+      "total_vol_cm3": 8.921,
+      "solid_mass_g": 11.06
+    },
+    {
+      "file": "manivela_klann",
+      "description": "Manivela Plano 1 (7.45 mm, Doble-D 0\u00b0/180\u00b0 + avellanado flush O2)",
+      "qty": 8,
+      "unit_vol_cm3": 0.2043,
+      "total_vol_cm3": 1.634,
+      "solid_mass_g": 2.03
+    },
+    {
+      "file": "balancin_inferior_klann",
+      "description": "Balanc\u00edn inferior Plano 1 (10.70 mm, \u00d82.30 libre + avellanado flush O6)",
+      "qty": 8,
+      "unit_vol_cm3": 0.2285,
+      "total_vol_cm3": 1.828,
+      "solid_mass_g": 2.27
+    },
+    {
+      "file": "balancin_superior_klann",
+      "description": "Balanc\u00edn superior Plano 4 (17.90 mm, \u00d82.30 + cubo \u00d85.80x10.25 mm en O4)",
+      "qty": 8,
+      "unit_vol_cm3": 0.4544,
+      "total_vol_cm3": 3.635,
+      "solid_mass_g": 4.51
+    },
+    {
+      "file": "biela_acopladora_klann",
+      "description": "Biela acopladora baja inercia Plano 2 (A-B-C, t=2.60, \u00d82.30 libre)",
+      "qty": 8,
+      "unit_vol_cm3": 0.4406,
+      "total_vol_cm3": 3.525,
+      "solid_mass_g": 4.37
+    },
+    {
+      "file": "pata_klann_v8",
+      "description": "Pata Klann tuck-in Plano 3 (t=3.00, \u00d82.30 libre, R=3.5 + collar\u00edn 6 mm)",
+      "qty": 8,
+      "unit_vol_cm3": 1.1765,
+      "total_vol_cm3": 9.412,
+      "solid_mass_g": 11.67
+    },
+    {
+      "file": "tapon_rayo_2mm",
+      "description": "Tap\u00f3n collar\u00edn abierto \u00d85.80x2.0 (\u00d81.98 + ranura 0.45 + chafl\u00e1n 0.40)",
+      "qty": 102,
+      "unit_vol_cm3": 0.0444,
+      "total_vol_cm3": 4.532,
+      "solid_mass_g": 5.62
+    },
+    {
+      "file": "plancha_tapones_rayo_2mm",
+      "description": "Plancha 144 tapones con micro-puentes 0.45x0.40 mm (102 + 42 repuestos)",
+      "qty": 1,
+      "unit_vol_cm3": 6.5164,
+      "total_vol_cm3": 6.516,
+      "solid_mass_g": 8.08
+    },
+    {
+      "file": "kit_espaciadores_2mm",
+      "description": "Plancha 26 espaciadores \u00d85.80x\u00d82.30 con micro-puentes (20 + 6 repuestos)",
+      "qty": 1,
+      "unit_vol_cm3": 4.7171,
+      "total_vol_cm3": 4.717,
+      "solid_mass_g": 5.85
+    }
+  ],
+  "spoke_cut_summary": {
+    "total_spoke_pieces": 51,
+    "raw_250mm_spokes_needed": 6,
+    "steel_mass_g": 29.15,
+    "cut_table": [
+      {
+        "group": "Ejes puente triangulados chasis (TieLo + 2x TieHi)",
+        "length_mm": 94.3,
+        "qty": 3,
+        "profile": "Liso \u00d82.0 mm (atraviesa core + 4 paredes celos\u00eda)"
+      },
+      {
+        "group": "Pivotes superiores O4 pasantes (Bank A -> Bank B)",
+        "length_mm": 45.8,
+        "qty": 4,
+        "profile": "Liso \u00d82.0 mm (atraviesa cubos O4 + caja)"
+      },
+      {
+        "group": "Pines verticales chasis-bandeja (4 esquinas)",
+        "length_mm": 47.0,
+        "qty": 4,
+        "profile": "Liso \u00d82.0 mm (esquinas +/-38.0, +/-14.0)"
+      },
+      {
+        "group": "Ejes cig\u00fce\u00f1al O2 Doble-D (Bank A + 24T + Bank B)",
+        "length_mm": 23.0,
+        "qty": 4,
+        "profile": "Limar Doble-D 1.50 mm (24T + Manivelas 0\u00b0/180\u00b0)"
+      },
+      {
+        "group": "Pivotes inferiores O6 pasantes (flush A -> flush B)",
+        "length_mm": 23.0,
+        "qty": 4,
+        "profile": "Liso \u00d82.0 mm (tap\u00f3n flush en avellanados O6)"
+      },
+      {
+        "group": "Articulaciones A y B (Plano 1 <-> Plano 2)",
+        "length_mm": 11.0,
+        "qty": 16,
+        "profile": "Liso \u00d82.0 mm (tapones ambos extremos)"
+      },
+      {
+        "group": "Articulaciones C y D (P2<->P3, P3<->P4)",
+        "length_mm": 10.5,
+        "qty": 16,
+        "profile": "Liso \u00d82.0 mm (tapones ambos extremos)"
+      }
+    ]
+  },
+  "weight_breakdown_g": {
+    "pla_solid_g": 139.28,
+    "pla_fdm_g": 111.42,
+    "spokes_steel_g": 29.15,
+    "motors_2x_n20_g": 20.0,
+    "lipo_tattu_3s_550mah_g": 46.0,
+    "electronics_esp32c3_mpu_tb_buck_oled_g": 22.0,
+    "m2_fasteners_g": 2.5,
+    "total_rtr_g": 231.07
+  },
+  "pla_summary": {
+    "density_g_cm3": 1.24,
+    "total_vol_solid_cm3": 112.32,
+    "total_vol_fdm_cm3": 89.86,
+    "filament_m_fdm": 37.36,
+    "cost_fdm_usd": 2.23
+  },
+  "race_performance": {
+    "n20_rpm_rated": 300.0,
+    "crank_rpm_nominal": 200.0,
+    "steps_per_sec": 3.33,
+    "speed_ideal_cm_s": 21.95,
+    "speed_real_cm_s": 20.19,
+    "time_5m_s": 25.2
+  }
+}

@@ -2,321 +2,539 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#070b12" />
-  <title>ARAÑA KLANN V7 + PCB V13 — Simulación 3D Interactiva (2× N20 1000 RPM • 3.67:1 • OLED 32° • LiPo 3S)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ARAÑA KLANN V8 + PCB V13 — Simulación 3D Interactiva (1 Etapa 16T→24T • OLED 25° • ESP32-C3 + 3S)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b12'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%2338bdf8'/%3E%3Cpath d='M20 26L6 16M20 32L4 32M20 38L6 48M44 26L58 16M44 32L60 32M44 38L58 48' stroke='%2310b981' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
 
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three": "./vendor/three.module.min.js",
+        "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js",
+        "three/addons/loaders/STLLoader.js": "./vendor/STLLoader.js"
       }
     }
   </script>
 
   <style>
     :root {
-      --bg: #070b12;
-      --panel: rgba(12, 18, 30, 0.92);
-      --border: rgba(56, 189, 248, 0.35);
+      --bg: #070b13;
+      --panel: rgba(11, 17, 29, 0.92);
+      --card: rgba(255, 255, 255, 0.045);
+      --border: rgba(56, 189, 248, 0.32);
       --text: #e6edf7;
       --muted: #93a4bc;
       --accent: #38bdf8;
       --green: #10b981;
       --amber: #f59e0b;
+      --red: #ef4444;
     }
-    * {
-      box-sizing: border-box; margin: 0; padding: 0;
-      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body {
-      background: var(--bg); color: var(--text); overflow: hidden;
-      height: 100%; width: 100%; overscroll-behavior: none;
-    }
-    #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
-    #canvas-wrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    html, body { background: var(--bg); color: var(--text); overflow: hidden; height: 100%; width: 100%; }
+    #canvas-wrap { position: fixed; inset: 0; }
+    #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
 
-    /* Loading Overlay */
+    /* Loader Overlay */
     #loader-overlay {
-      position: fixed; inset: 0; z-index: 50;
+      position: fixed; inset: 0; z-index: 60;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-      background: radial-gradient(circle at center, rgba(16, 26, 44, 0.95), rgba(7, 11, 18, 0.99));
+      background: radial-gradient(circle at center, rgba(16, 26, 44, 0.96), rgba(7, 11, 19, 0.99));
       transition: opacity 0.35s ease, visibility 0.35s ease;
     }
     #loader-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .loader-title { font-size: 16px; font-weight: 800; letter-spacing: 0.4px; color: #fff; text-align: center; padding: 0 16px; }
-    .loader-bar-wrap { width: min(260px, 72vw); height: 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
-    #loader-bar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.15s ease; }
-    #loader-text { font-size: 11.5px; color: var(--muted); text-align: center; padding: 0 16px; }
+    .loader-title { font-size: 16px; font-weight: 800; color: #fff; }
+    .loader-bar-wrap { width: min(290px, 75vw); height: 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.22); overflow: hidden; }
+    #loader-bar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.12s ease; }
+    #loader-text { font-size: 11.5px; color: var(--muted); }
 
-    /* Mobile top bar (shown on <= 960px) */
-    .mobile-bar {
-      display: none;
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      left: max(10px, env(safe-area-inset-left));
-      right: max(10px, env(safe-area-inset-right));
-      z-index: 30;
-      gap: 6px;
-      align-items: center;
-      justify-content: space-between;
-      pointer-events: none;
-    }
-    .mobile-bar button {
-      pointer-events: auto;
-      flex: 0 0 auto;
-      padding: 7px 11px;
-      font-size: 11.5px;
-      border-radius: 99px;
-      background: rgba(12, 18, 30, 0.9);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
-    }
-    .mobile-title-pill {
-      pointer-events: auto;
-      font-size: 11px; font-weight: 800; color: #fff;
-      padding: 7px 12px; border-radius: 99px;
-      background: rgba(12, 18, 30, 0.9); border: 1px solid var(--border);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
-    .hud-left {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      left: max(12px, env(safe-area-inset-left));
-      width: 370px; max-height: calc(100vh - 24px);
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
+    /* Side HUD Panels */
+    .hud-left, .hud-right {
+      position: fixed; top: 12px; bottom: 12px; overflow-y: auto;
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 13px 15px;
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+      border-radius: 13px; padding: 13px 14px;
+      backdrop-filter: blur(12px); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
       z-index: 20;
     }
-    .hud-right {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
-      width: 350px; max-height: calc(100vh - 24px);
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 13px 15px;
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
-      z-index: 20;
+    .hud-left { left: 12px; width: 356px; }
+    .hud-right { right: 12px; width: 352px; }
+    .hud-left::-webkit-scrollbar, .hud-right::-webkit-scrollbar { width: 5px; }
+    .hud-left::-webkit-scrollbar-thumb, .hud-right::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 99px; }
+
+    h1 { font-size: 14.5px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge-v8 {
+      font-size: 9.2px; font-weight: 800; letter-spacing: 0.6px;
+      padding: 2px 7px; border-radius: 99px;
+      background: linear-gradient(90deg, #38bdf8, #10b981); color: #031914;
+    }
+    .subtitle { font-size: 10.2px; color: var(--muted); margin: 3px 0 9px; line-height: 1.35; }
+    h2 {
+      font-size: 9.8px; text-transform: uppercase; letter-spacing: 0.85px;
+      color: var(--accent); margin: 10px 0 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 3px;
     }
 
-    .badge-v7 {
-      display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.7px;
-      padding: 2px 7px; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #10b981);
-      color: #031914; margin-left: 5px; vertical-align: middle;
+    /* 360 Collision Pass Badge */
+    .collision-card {
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.55);
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 8px;
+      display: flex; align-items: center; gap: 10px;
     }
-    h1 { font-size: 14.5px; font-weight: 800; color: #fff; margin-bottom: 3px; }
-    .subtitle { font-size: 10.3px; color: var(--muted); margin-bottom: 9px; }
-    h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.85px; color: var(--accent); margin: 9px 0 5px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 3px; }
+    .radar-wrap { flex: 0 0 58px; height: 58px; position: relative; }
+    #radar-360 { width: 58px; height: 58px; display: block; }
+    .collision-info { flex: 1; font-size: 10px; line-height: 1.4; }
+    .collision-title { font-size: 11px; font-weight: 800; color: #4ade80; display: flex; align-items: center; gap: 5px; }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 9px #22c55e; display: inline-block; }
 
-    .status-pill {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 7px 10px; border-radius: 8px; font-size: 10.2px; font-weight: 700;
-      margin-bottom: 8px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7;
+    /* D-Pad Differential Drive Controls */
+    .dpad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+      margin: 6px 0 8px;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 6px; box-shadow: 0 0 8px var(--green); }
+    .dpad button {
+      padding: 8px 4px; font-size: 11px; font-weight: 800;
+      border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(30, 41, 59, 0.92); color: var(--text); cursor: pointer;
+      transition: 0.14s;
+    }
+    .dpad button:hover { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
+    .dpad button.active { background: var(--accent); color: #041320; border-color: var(--accent); box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); }
+    .dpad button.stop-btn { background: rgba(239, 68, 68, 0.20); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .dpad button.stop-btn.active { background: var(--red); color: #fff; border-color: #fca5a5; }
+
+    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; margin: 5px 0; }
+    button.btn-sm {
+      flex: 1; min-width: 66px; padding: 6px 6px; font-size: 10.3px; font-weight: 700;
+      border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.30);
+      background: rgba(30, 41, 59, 0.90); color: var(--text); cursor: pointer; transition: 0.14s;
+    }
+    button.btn-sm:hover { background: rgba(56, 189, 248, 0.24); border-color: var(--accent); }
+    button.btn-sm.active { background: var(--accent); color: #041320; border-color: var(--accent); }
+    button.btn-sm.amber-active { background: var(--amber); color: #1c1000; border-color: #fde68a; }
+
+    .ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0 2px; font-size: 11px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    label.toggle { display: flex; align-items: center; gap: 7px; font-size: 10.7px; color: #cbd5e1; margin: 4px 0; cursor: pointer; }
+    label.toggle input { accent-color: var(--accent); }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
     .metric-card {
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      background: var(--card); border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 8px; padding: 6px 8px;
     }
-    .metric-card.highlight { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.45); }
-    .metric-label { font-size: 9.5px; color: var(--muted); }
-    .metric-val { font-size: 12.2px; font-weight: 800; color: #fff; margin-top: 2px; }
-    .metric-sub { font-size: 9.2px; color: #7dd3fc; margin-top: 1px; }
+    .metric-card.hl { background: rgba(56, 189, 248, 0.11); border-color: rgba(56, 189, 248, 0.40); }
+    .metric-label { font-size: 9.2px; color: var(--muted); }
+    .metric-val { font-size: 12px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .metric-sub { font-size: 9px; color: #7dd3fc; margin-top: 1px; }
 
-    .ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; font-size: 11.4px; }
-    input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; margin: 5px 0; }
-    button {
-      flex: 1; min-width: 60px; padding: 6px 7px; font-size: 10.6px; font-weight: 700;
-      border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(30, 41, 59, 0.92); color: var(--text); cursor: pointer; transition: 0.15s;
+    /* Live OLED 0.96" (128x64) Hardware Bezel */
+    .oled-bezel {
+      background: #0a1426; border: 2px solid #1e3a5f; border-radius: 9px;
+      padding: 8px 10px 7px; margin: 4px 0 8px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85), 0 4px 16px rgba(0, 0, 0, 0.45);
     }
-    button:hover { background: rgba(56, 189, 248, 0.24); border-color: var(--accent); }
-    button.active { background: var(--accent); color: #041320; border-color: var(--accent); }
-
-    label.toggle { display: flex; align-items: center; gap: 7px; font-size: 10.9px; color: #cbd5e1; margin: 4px 0; cursor: pointer; }
-    label.toggle input { accent-color: var(--accent); }
-
-    .gait-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 3px; }
-    .foot-ind {
-      text-align: center; padding: 3.5px 2px; border-radius: 5px; font-size: 9.6px; font-weight: 700;
-      background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid transparent;
+    .oled-pcb-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 8.5px; color: #64748b; font-family: monospace; margin-bottom: 5px;
     }
-    .foot-ind.stance { background: rgba(16,185,129,0.24); color: #6ee7b7; border-color: rgba(16,185,129,0.65); }
-
-    .spec-table { width: 100%; border-collapse: collapse; font-size: 10.3px; margin-top: 3px; }
-    .spec-table td { padding: 3px 2px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .spec-table td:last-child { text-align: right; font-weight: 700; color: #fff; }
-    .spec-good { color: #4ade80 !important; }
+    .oled-pins { display: flex; gap: 6px; }
+    .oled-pin { padding: 1px 4px; border-radius: 3px; background: #1e293b; color: #fbbf24; font-weight: 700; }
+    #oled-canvas {
+      width: 100%; height: auto; aspect-ratio: 2 / 1; display: block;
+      background: #02050a; border: 1px solid #334155; border-radius: 3px;
+      image-rendering: pixelated;
+    }
+    .batt-alert {
+      display: none; margin-top: 6px; padding: 5px 8px; border-radius: 6px;
+      font-size: 10.2px; font-weight: 800; text-align: center;
+    }
+    .batt-alert.warn { display: block; background: rgba(245, 158, 11, 0.20); border: 1px solid #f59e0b; color: #fde68a; }
+    .batt-alert.crit { display: block; background: rgba(239, 68, 68, 0.26); border: 1px solid #ef4444; color: #fecaca; animation: blink 0.8s infinite; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
     .dl-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
     .dl-list a { display: block; font-size: 9.8px; color: #7dd3fc; text-decoration: none; padding: 4px 6px; border: 1px solid rgba(56,189,248,0.35); border-radius: 6px; background: rgba(56,189,248,0.08); }
     .dl-list a:hover { background: rgba(56,189,248,0.2); color: #fff; }
-    .y-table { width: 100%; border-collapse: collapse; font-size: 9.3px; margin-top: 3px; color: #cbd5e1; }
-    .y-table th { text-align: left; color: var(--muted); padding: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); }
-    .y-table td { padding: 2.2px 2px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .spec-table { width: 100%; border-collapse: collapse; font-size: 10px; margin-top: 3px; }
+    .spec-table td { padding: 3px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+    .spec-table td:last-child { text-align: right; font-weight: 700; color: #fff; }
+    .good { color: #4ade80 !important; }
+
+    .gait-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 3px; }
+    .foot-ind {
+      text-align: center; padding: 3.5px 2px; border-radius: 5px; font-size: 9.4px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.06); color: var(--muted); border: 1px solid transparent;
+    }
+    .foot-ind.stance { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.65); }
+
+    .legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; font-size: 9.5px; }
+    .leg-chip { display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.04); padding: 3px 6px; border-radius: 5px; }
+    .sw { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 9px; }
 
     .bottom-hint {
-      position: fixed;
-      bottom: max(10px, env(safe-area-inset-bottom));
-      left: 50%; transform: translateX(-50%);
-      background: rgba(12,18,30,0.88); border: 1px solid var(--border);
-      padding: 5px 14px; border-radius: 20px; font-size: 10.5px; color: var(--muted);
-      pointer-events: none; white-space: nowrap; max-width: calc(100vw - 24px);
-      overflow: hidden; text-overflow: ellipsis; z-index: 15;
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(11, 17, 29, 0.88); border: 1px solid var(--border);
+      padding: 5px 14px; border-radius: 20px; font-size: 10.4px; color: var(--muted);
+      pointer-events: none; z-index: 15; white-space: nowrap;
     }
 
-    @media (max-width: 960px) {
-      .mobile-bar { display: flex; }
-      .hud-left, .hud-right {
-        top: calc(max(10px, env(safe-area-inset-top)) + 44px);
-        left: max(10px, env(safe-area-inset-left));
-        right: max(10px, env(safe-area-inset-right));
-        width: auto;
-        max-height: calc(100vh - 108px);
-        display: none;
-      }
-      .hud-left.open, .hud-right.open { display: block; }
-      .bottom-hint { font-size: 9.8px; padding: 5px 10px; }
+    /* Top Mode Switcher Bar (3D Spider vs Live PCB Electrical Simulator) */
+    .top-mode-bar {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 45; display: flex; align-items: center; gap: 6px;
+      background: rgba(10, 16, 28, 0.94); border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 99px; padding: 5px 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px);
+    }
+    .mode-tab {
+      border: 1px solid transparent; background: transparent; color: #cbd5e1;
+      padding: 6px 13px; border-radius: 99px; font-size: 11px; font-weight: 800;
+      cursor: pointer; transition: 0.16s; white-space: nowrap;
+    }
+    .mode-tab:hover { background: rgba(56, 189, 248, 0.16); color: #fff; }
+    .mode-tab.active {
+      background: linear-gradient(90deg, #0ea5e9, #10b981); color: #03151e;
+      box-shadow: 0 0 14px rgba(14, 165, 233, 0.45);
+    }
+    .top-pill {
+      font-family: monospace; font-size: 10px; font-weight: 700;
+      padding: 3px 8px; border-radius: 99px; background: rgba(255,255,255,0.06);
+      color: #fde047; border: 1px solid rgba(255,255,255,0.12); white-space: nowrap;
+    }
+
+    /* Floating 3D Click-to-Inspect Electrical Toast */
+    #pcb-3d-toast {
+      display: none; position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%);
+      z-index: 35; width: min(460px, 90vw);
+      background: rgba(10, 17, 31, 0.96); border: 1px solid var(--accent);
+      border-radius: 11px; padding: 10px 13px; box-shadow: 0 14px 36px rgba(0,0,0,0.68);
+      font-size: 10.5px; line-height: 1.4;
+    }
+    #pcb-3d-toast.show { display: block; }
+
+    /* Full Workbench Overlay: Simulador Eléctrico PCB en Vivo */
+    #pcb-sim-view {
+      display: none; position: fixed; inset: 0; z-index: 38;
+      background: radial-gradient(circle at top center, #0d1629, #060a12 72%);
+      padding: 58px 14px 12px; overflow-y: auto;
+    }
+    #pcb-sim-view.open { display: flex; flex-direction: column; gap: 10px; }
+    .pcb-fault-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.30);
+      border-radius: 10px; padding: 7px 10px;
+    }
+    .fault-btn {
+      padding: 6px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
+      border: 1px solid rgba(148, 163, 184, 0.32); background: rgba(30, 41, 59, 0.92);
+      color: #e2e8f0; cursor: pointer; transition: 0.14s;
+    }
+    .fault-btn:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); }
+    .fault-btn.on-ok { background: rgba(16, 185, 129, 0.24); border-color: #10b981; color: #6ee7b7; }
+    .fault-btn.on-warn { background: rgba(245, 158, 11, 0.26); border-color: #f59e0b; color: #fde68a; }
+    .fault-btn.on-err { background: rgba(239, 68, 68, 0.30); border-color: #ef4444; color: #fecaca; box-shadow: 0 0 12px rgba(239,68,68,0.35); }
+    .pcb-grid {
+      display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.95fr);
+      gap: 10px; flex: 1; min-height: 0;
+    }
+    .pcb-card {
+      background: rgba(11, 17, 29, 0.92); border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 11px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .pcb-card-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    #pcb-2d-canvas {
+      width: 100%; height: 270px; background: #040811; border-radius: 8px;
+      border: 1px solid rgba(16, 185, 129, 0.35); cursor: crosshair; display: block;
+    }
+    #scope-4ch-canvas {
+      width: 100%; height: 245px; background: #050912; border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.32); display: block;
+    }
+    .comp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .comp-chip {
+      padding: 3px 7px; border-radius: 5px; font-family: monospace; font-size: 9.8px; font-weight: 700;
+      border: 1px solid rgba(148,163,184,0.3); background: rgba(30,41,59,0.85); color: #cbd5e1; cursor: pointer;
+    }
+    .comp-chip.sel { background: var(--accent); color: #031521; border-color: var(--accent); }
+    .insp-box {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 9px; padding: 9px 11px; font-size: 10.7px; line-height: 1.5;
+    }
+    .status-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 9.5px; font-weight: 800;
+    }
+    .status-badge.ok { background: rgba(16,185,129,0.22); color: #4ade80; border: 1px solid #10b981; }
+    .status-badge.warn { background: rgba(245,158,11,0.24); color: #fde68a; border: 1px solid #f59e0b; }
+    .status-badge.err { background: rgba(239,68,68,0.28); color: #fecaca; border: 1px solid #ef4444; }
+    .chain-row {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    }
+    .chain-node {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 7px; padding: 6px 8px; font-family: monospace; font-size: 9.8px;
+    }
+    .i2c-log {
+      background: #040811; border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 7px;
+      padding: 6px 8px; font-family: monospace; font-size: 9.4px; color: #d8b4fe;
+      height: 112px; overflow-y: auto; line-height: 1.45; white-space: pre;
     }
   </style>
 </head>
 <body>
   <div id="canvas-wrap"></div>
 
+  <!-- Top Mode Switcher Bar -->
+  <div class="top-mode-bar">
+    <button id="tab-3d" class="mode-tab active">🕷️ Simulador 3D Klann V8</button>
+    <button id="tab-pcb" class="mode-tab">⚡ Simulador Eléctrico PCB en Vivo</button>
+    <span id="top-pill-vm" class="top-pill">VM: 11.80V</span>
+    <span id="top-pill-33" class="top-pill" style="color:#38bdf8">3.3V: 3.30V</span>
+    <span id="top-pill-ib" class="top-pill" style="color:#4ade80">I_3S: 370mA</span>
+  </div>
+
+  <!-- Floating 3D Click-to-Inspect Card -->
+  <div id="pcb-3d-toast">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <strong id="t3d-title" style="color:#38bdf8;font-size:11.5px;">U2 — TB6612FNG</strong>
+      <div style="display:flex;gap:5px;align-items:center;">
+        <span id="t3d-badge" class="status-badge ok">OK</span>
+        <button id="t3d-open-pcb" class="comp-chip sel">Ver Osciloscopio</button>
+        <button id="t3d-close" class="comp-chip">✕</button>
+      </div>
+    </div>
+    <div id="t3d-body" style="font-family:monospace;font-size:10px;color:#e2e8f0;"></div>
+  </div>
+
+  <!-- Full Workbench: Simulador Eléctrico PCB en Vivo -->
+  <div id="pcb-sim-view">
+    <div class="pcb-fault-bar">
+      <strong style="font-size:10.5px;color:#38bdf8;margin-right:4px;">INYECTOR DE FALLAS Y PRUEBAS:</strong>
+      <button id="flt-sw1" class="fault-btn on-ok">🔘 SW1: ON</button>
+      <button id="flt-stall" class="fault-btn">🔒 Bloqueo Pata (Stall)</button>
+      <button id="flt-lowbatt" class="fault-btn">🪫 Batería Baja (&lt;9.9V)</button>
+      <button id="flt-noc2" class="fault-btn">⚡ Simular sin C2 (470µF)</button>
+      <button id="flt-usb" class="fault-btn">🔌 USB-C Simultáneo (D1)</button>
+      <button id="flt-emi" class="fault-btn">📡 Quitar 100nF Motores</button>
+      <span style="flex:1"></span>
+      <button id="pcb-drv-fwd" class="fault-btn on-ok">▲ Marcha</button>
+      <button id="pcb-drv-stop" class="fault-btn">■ Freno/Stop</button>
+      <button id="pcb-scope-pause" class="fault-btn">⏸ Pausar Scope</button>
+    </div>
+
+    <div class="pcb-grid">
+      <!-- Left Column: Interactive 2D Vectorial PCB + 4-Channel Oscilloscope -->
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="pcb-card">
+          <div class="pcb-card-head">
+            <span>PCB 1 Capa Vectorial 0°/45°/90° (B.Cu + Star-GND) — Haz clic en cualquier componente</span>
+            <span id="pcb-drc-pill" style="font-family:monospace;font-size:9.8px;color:#4ade80;">DRC: 0 err | Clr ≥0.49mm | 20/20 BFS | 0 dientes sierra</span>
+          </div>
+          <canvas id="pcb-2d-canvas" width="880" height="320"></canvas>
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:9.6px;color:#94a3b8;font-family:monospace;">
+            <span><strong style="color:#ef4444">━</strong> VBAT/VM (1.3mm) &nbsp;<strong style="color:#22c55e">━</strong> Star-GND &nbsp;<strong style="color:#fb923c">━</strong> Motores (1.2mm) &nbsp;<strong style="color:#f59e0b">━</strong> 5V &nbsp;<strong style="color:#38bdf8">━</strong> 3.3V &nbsp;<strong style="color:#c084fc">━</strong> I2C 400kHz &nbsp;<strong style="color:#93c5fd">┅</strong> Puentes 0Ω Top</span>
+            <a href="pcb_v13/Klann_V13_1a1.pdf?v=13" target="_blank" style="color:#38bdf8;font-weight:700;text-decoration:none;">📄 Abrir PDF 1:1 Planchado</a>
+          </div>
+        </div>
+
+        <div class="pcb-card" style="flex:1;">
+          <div class="pcb-card-head">
+            <span>Osciloscopio en Tiempo Real (4 Canales — Paso ODE Sub-ms)</span>
+            <span style="font-family:monospace;font-size:9.6px;color:#94a3b8;">CH1 VM | CH2 5V/3.3V | CH3 I_MotA/B | CH4 PWM/VBAT_ADC</span>
+          </div>
+          <canvas id="scope-4ch-canvas" width="880" height="260"></canvas>
+        </div>
+      </div>
+
+      <!-- Right Column: Click Component Inspector + Power Chain + I2C Bus 400kHz -->
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="pcb-card">
+          <div class="pcb-card-head">
+            <span>Inspección Elemento por Elemento (Clic en PCB 2D/3D)</span>
+            <span id="insp-badge" class="status-badge ok">OK</span>
+          </div>
+          <div class="comp-chips" id="comp-chips"></div>
+          <div class="insp-box">
+            <div id="insp-title" style="font-size:12.5px;font-weight:800;color:#fff;margin-bottom:4px;">U2 — Driver Puente H TB6612FNG</div>
+            <div style="font-family:monospace;font-size:10.2px;display:grid;gap:3px;">
+              <div><span style="color:#94a3b8">Nodos:</span> <strong id="insp-nodes" style="color:#fde047">--</strong></div>
+              <div><span style="color:#94a3b8">Corriente:</span> <strong id="insp-curr" style="color:#38bdf8">--</strong></div>
+              <div><span style="color:#94a3b8">Potencia:</span> <strong id="insp-pwr" style="color:#fb923c">--</strong> &nbsp;|&nbsp; <span style="color:#94a3b8">Temp:</span> <strong id="insp-temp" style="color:#4ade80">--</strong></div>
+            </div>
+            <div id="insp-note" style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,255,255,0.1);font-size:10px;color:#cbd5e1;"></div>
+          </div>
+        </div>
+
+        <div class="pcb-card">
+          <div class="pcb-card-head"><span>Cadena de Potencia, Protecciones y Térmica IPC-2152</span></div>
+          <div class="chain-row">
+            <div class="chain-node"><div style="color:#94a3b8">LiPo 3S (45mΩ)</div><strong id="ch-bat" style="color:#fde047">11.80 V</strong><div id="ch-bat-sub" style="color:#94a3b8">Sag: 15 mV</div></div>
+            <div class="chain-node"><div style="color:#94a3b8">C2 470µF + VM</div><strong id="ch-vm" style="color:#fb923c">11.78 V</strong><div id="ch-vm-sub" style="color:#94a3b8">Riz: 25 mVpp</div></div>
+            <div class="chain-node"><div style="color:#94a3b8">Buck→D1→3V3</div><strong id="ch-33" style="color:#38bdf8">3.30 V</strong><div id="ch-33-sub" style="color:#4ade80">D1: Conduciendo</div></div>
+            <div class="chain-node"><div style="color:#94a3b8">GPIO4 (100k/27k)</div><strong id="ch-adc" style="color:#2dd4bf">2.510 V</strong><div id="ch-adc-sub" style="color:#94a3b8">RAW 3315 • τ=2.13ms</div></div>
+            <div class="chain-node"><div style="color:#94a3b8">TB6612FNG (Tj)</div><strong id="ch-tb" style="color:#4ade80">29.5 °C</strong><div id="ch-tb-sub" style="color:#94a3b8">STBY=HIGH (R1 10k)</div></div>
+            <div class="chain-node"><div style="color:#94a3b8">IPC-2152 1.3mm</div><strong id="ch-ipc" style="color:#4ade80">+0.12 °C</strong><div id="ch-ipc-sub" style="color:#94a3b8">Stall: +2.99 °C</div></div>
+          </div>
+        </div>
+
+        <div class="pcb-card" style="flex:1;">
+          <div class="pcb-card-head">
+            <span>Monitor Bus I2C 400 kHz (GPIO6 SDA / GPIO7 SCL)</span>
+            <span id="i2c-status-lbl" style="font-family:monospace;font-size:9.8px;color:#4ade80;">0x68 MPU + 0x3C OLED: ACK</span>
+          </div>
+          <div id="i2c-log" class="i2c-log"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Loading Overlay -->
   <div id="loader-overlay">
-    <div class="loader-title">ARAÑA KLANN V7 • Cargando modelo 3D...</div>
+    <div class="loader-title">ARAÑA KLANN V8 • Cargando STL reales de cad_export_klann/</div>
     <div class="loader-bar-wrap"><div id="loader-bar"></div></div>
-    <div id="loader-text">Iniciando escena Three.js y geometrías STL...</div>
+    <div id="loader-text">Inicializando Three.js y métricas de spider_metrics_klann.json...</div>
   </div>
 
-  <!-- Mobile Top Bar -->
-  <div class="mobile-bar">
-    <button id="mob-ctrl">⚙ Controles</button>
-    <div class="mobile-title-pill">KLANN V7 • PCB V13</div>
-    <button id="mob-info">📊 Métricas</button>
-  </div>
+  <!-- LEFT HUD: Drive Controls, Explode/X-Ray, Camera, 360 Audit -->
+  <div class="hud-left">
+    <h1>ARAÑA KLANN V8 <span class="badge-v8">1 ETAPA 16T→24T • DFM PLA</span></h1>
+    <div class="subtitle">6 Engranajes (m=1.20, t=4.2) • 4 Paredes Celosía (-61.9%) • OLED 25° • ESP32-C3 + MPU-6050 + TB6612 + Buck + 3S</div>
 
-  <!-- Left HUD -->
-  <div class="hud-left" id="hud-left">
-    <h1>ARAÑA KLANN V7 <span class="badge-v7">2× N20 1000 RPM • 3.67:1</span></h1>
-    <div class="subtitle">Tracción Diferencial 2 Etapas (12T→24T/12T→22T) • Patas Tuck-In Ultra-Planas • OLED 32° • Rayos Ø2 mm • PCB V13 (LiPo 3S, 36/36 PASS)</div>
-
-    <div class="status-pill">
-      <span><span class="dot"></span>BOOLEANO: <span id="bool-vol">0.0000 mm³</span></span>
-      <span id="conn-pct">GRAFO CONEXO 100%</span>
-    </div>
-
-    <div class="grid-2">
-      <div class="metric-card">
-        <div class="metric-label">Envolvente Máx (≤200)</div>
-        <div class="metric-val" id="env-val">-- × -- mm</div>
-        <div class="metric-sub" id="clr-val">Despeje: 28.0 mm • Luz: 0.35 mm</div>
-      </div>
-      <div class="metric-card highlight">
-        <div class="metric-label">Peso RTR / Velocidad 6V</div>
-        <div class="metric-val" id="rtr-pill">-- g • -- cm/s</div>
-        <div class="metric-sub" id="speed-6v">272.7 RPM (4.55 pasos/s)</div>
+    <!-- 360° Zero-Collision Verification Card -->
+    <div class="collision-card">
+      <div class="radar-wrap"><canvas id="radar-360" width="116" height="116"></canvas></div>
+      <div class="collision-info">
+        <div class="collision-title"><span class="pulse-dot"></span>CICLO 360° SIN COLISIONES — PASS</div>
+        <div>B-Rep 360°: <strong id="bool-vol" style="color:#fff">0.0008 mm³</strong> (<span id="bool-pairs">2163</span> pares)</div>
+        <div>Grafo: <strong id="conn-pct" style="color:#4ade80">53/53 (100%)</strong> • Luz: <strong id="axial-gap">0.35 mm</strong></div>
+        <div style="color:#7dd3fc" id="mu-live">μB: 90.0° | μD: 42.0° (Grashof OK)</div>
       </div>
     </div>
 
-    <h2>Control 2× N20 1000 RPM → 272.7 RPM (3.67:1)</h2>
-    <div class="btn-row">
-      <button id="btn-play" class="active">⏸ Pausar</button>
-      <button id="btn-step">⏭ +15°</button>
-      <button id="btn-mode">🏃 Caminando</button>
+    <h2>Control Diferencial 2× N20 (Teclas W/A/S/D + Espacio)</h2>
+    <div class="dpad">
+      <div></div>
+      <button id="btn-fwd" class="active">▲ Adelante</button>
+      <div></div>
+      <button id="btn-left">◀ Izquierda</button>
+      <button id="btn-stop" class="stop-btn">■ Stop</button>
+      <button id="btn-right">▶ Derecha</button>
+      <div></div>
+      <button id="btn-rev">▼ Atrás</button>
+      <div></div>
     </div>
 
     <div class="ctrl-row">
-      <span>Cigüeñales 22T (3.67:1):</span>
-      <strong id="rpm-label" style="color:var(--accent)">273 RPM</strong>
+      <span>PWM / Velocidad Motores:</span>
+      <strong id="pwm-label" style="color:var(--accent)">80% (PWM 204)</strong>
     </div>
-    <input id="rpm-slider" type="range" min="20" max="320" step="5" value="273" />
-    <div class="ctrl-row" style="font-size:11px;color:var(--muted);">
-      <span id="theta-val">θ = 0.0° | N20: 1000 RPM</span>
-      <strong id="speed-label" style="color:#4ade80">-- cm/s</strong>
-    </div>
-    <div class="ctrl-row" style="font-size:10.3px;color:var(--muted);margin-top:0;">
-      <span id="dist-val">Recorrido pista: 0.00 m</span>
-      <span id="lap-pct">0% de 12 m</span>
+    <input id="pwm-slider" type="range" min="0" max="100" step="2" value="80" />
+    <div class="ctrl-row" style="font-size:10.3px; color:var(--muted);">
+      <span id="rpm-live">Cigüeñal: L +160 / R +160 RPM</span>
+      <strong id="vel-live" style="color:#4ade80">-- cm/s</strong>
     </div>
 
-    <h2>Vistas de Inspección 3D</h2>
     <div class="btn-row">
-      <button data-cam="iso" class="active">3D Iso</button>
-      <button data-cam="side">Lateral (Pata)</button>
-      <button data-cam="gearbox">Zoom 2 Etapas</button>
-      <button data-cam="oled">Frontal OLED</button>
+      <button id="btn-walk" class="btn-sm active">🏃 Caminar en Pista</button>
+      <button id="btn-sweep" class="btn-sm">🔄 Barrido 360°</button>
+      <button id="btn-reset-pos" class="btn-sm">⌖ Centrar</button>
     </div>
 
-    <h2>Capas Visuales V7</h2>
-    <label class="toggle"><input type="checkbox" id="chk-xray" /> Chasis translúcido (ver 2× N20, 24T/12T y LiPo 2S)</label>
-    <label class="toggle"><input type="checkbox" id="chk-walls" checked /> Mostrar paredes con cubos integrados Ø5.60 mm</label>
-    <label class="toggle"><input type="checkbox" id="chk-caps" checked /> Mostrar rayos Ø2.0 mm + tapones collarín naranjas</label>
-    <label class="toggle"><input type="checkbox" id="chk-elec" checked /> Mostrar OLED 32° + ESP32-C3 / TB6612 / MP1584</label>
-    <label class="toggle"><input type="checkbox" id="chk-box" checked /> Caja límite estricta 200 × 200 mm</label>
-    <label class="toggle"><input type="checkbox" id="chk-trails" checked /> Trayectoria ultra-plana (&lt;1.2 mm en &gt;55% ciclo)</label>
-    <label class="toggle"><input type="checkbox" id="chk-poly" checked /> Polígono de soporte tetrápode</label>
+    <h2>Inspección Interna: Transparencia y Explosión</h2>
+    <div class="btn-row">
+      <button id="btn-xray" class="btn-sm">👁 Transparencia X-Ray</button>
+      <button id="btn-explode" class="btn-sm">💥 Vista Explosiva</button>
+    </div>
+    <div class="ctrl-row" style="font-size:10.3px;">
+      <span>Factor de Explosión Axial/Vertical:</span>
+      <strong id="exp-pct" style="color:var(--amber)">0%</strong>
+    </div>
+    <input id="exp-slider" type="range" min="0" max="100" step="1" value="0" />
 
-    <h2>Plan de Corte Rayos Ø2.0 mm</h2>
-    <table class="y-table" id="spoke-table-body">
-      <thead><tr><th>Grupo</th><th>Long.</th><th>Cant.</th></tr></thead>
-      <tbody></tbody>
-    </table>
+    <label class="toggle"><input type="checkbox" id="chk-pcb" checked /> Mostrar PCB 2 capas FR-4 (`KLANN_V8_PCB_R1`)</label>
+    <label class="toggle"><input type="checkbox" id="chk-labels" /> Mostrar etiquetas 3D de electrónica y engranajes</label>
+    <label class="toggle"><input type="checkbox" id="chk-trails" checked /> Trayectoria Klann ultra-plana (&lt;1.2 mm)</label>
+    <label class="toggle"><input type="checkbox" id="chk-caps" checked /> Rayos Ø2.0 mm + tapones collarín naranjas</label>
+    <label class="toggle"><input type="checkbox" id="chk-box" /> Caja límite 200 × 200 mm</label>
+
+    <h2>Cámaras de Inspección</h2>
+    <div class="btn-row">
+      <button data-cam="iso" class="btn-sm active">3D Iso</button>
+      <button data-cam="gears" class="btn-sm">Engranajes</button>
+      <button data-cam="elec" class="btn-sm">Electrónica</button>
+      <button data-cam="oled" class="btn-sm">OLED 25°</button>
+      <button data-cam="side" class="btn-sm">Lateral</button>
+    </div>
+
+    <h2>Código de Colores Internos (V8)</h2>
+    <div class="legend-grid">
+      <div class="leg-chip"><span class="sw" style="background:#f59e0b"></span>Piñón N20 16T</div>
+      <div class="leg-chip"><span class="sw" style="background:#f97316"></span>Engranaje 24T</div>
+      <div class="leg-chip"><span class="sw" style="background:#111827;border:1px solid #64748b"></span>ESP32-C3 Mini</div>
+      <div class="leg-chip"><span class="sw" style="background:#2563eb"></span>GY-521 MPU-6050</div>
+      <div class="leg-chip"><span class="sw" style="background:#dc2626"></span>Driver TB6612FNG</div>
+      <div class="leg-chip"><span class="sw" style="background:#059669"></span>Buck 5.0 V DC-DC</div>
+      <div class="leg-chip"><span class="sw" style="background:#1d4ed8"></span>LiPo Tattu 3S</div>
+      <div class="leg-chip"><span class="sw" style="background:#334155"></span>4× Pared Celosía</div>
+    </div>
   </div>
 
-  <!-- Right HUD -->
-  <div class="hud-right" id="hud-right">
-    <h2 style="margin-top:0">Apoyo Tetrápode Alternado 180°</h2>
-    <div style="font-size:9.8px;color:var(--muted);margin-bottom:2px;">Banco Izquierdo (+Y, Motor N20 #1):</div>
+  <!-- RIGHT HUD: Live 128x64 OLED Simulator, 3S Battery Slider, MPU-6050, Metrics -->
+  <div class="hud-right">
+    <h2 style="margin-top:0">Simulador OLED 0.96" SSD1306 (128×64 • 0x3C)</h2>
+    <div class="oled-bezel">
+      <div class="oled-pcb-top">
+        <span>OLED 0.96" I2C (25° Frontal)</span>
+        <div class="oled-pins">
+          <span class="oled-pin">GND</span><span class="oled-pin">3V3</span>
+          <span class="oled-pin">SCL:7</span><span class="oled-pin">SDA:6</span>
+        </div>
+      </div>
+      <canvas id="oled-canvas" width="256" height="128"></canvas>
+      <div id="batt-alert" class="batt-alert"></div>
+    </div>
+
+    <div class="ctrl-row">
+      <span>Batería LiPo 3S (GPIO4 100k/27k):</span>
+      <strong id="vbat-label" style="color:#4ade80">11.80 V (3.93 V/cel)</strong>
+    </div>
+    <input id="vbat-slider" type="range" min="9.90" max="12.60" step="0.05" value="11.80" />
+    <div class="ctrl-row" style="font-size:9.8px; color:var(--muted); margin-top:1px;">
+      <span>9.9 V Corte (STBY=0)</span>
+      <span id="vadc-label">ADC GPIO4: 2.51 V</span>
+      <span>12.6 V Full</span>
+    </div>
+
+    <h2>Telemetría MPU-6050 (0x68) y Etapa TB6612FNG</h2>
+    <div class="grid-2">
+      <div class="metric-card">
+        <div class="metric-label">IMU MPU-6050 (Pitch / Roll)</div>
+        <div class="metric-val" id="imu-pr">+0.0° / +0.0°</div>
+        <div class="metric-sub" id="imu-yaw">Yaw (Heading): 0.0°</div>
+      </div>
+      <div class="metric-card hl">
+        <div class="metric-label">TB6612FNG (STBY / Corr. 3S)</div>
+        <div class="metric-val" id="tb-state">STBY: HIGH</div>
+        <div class="metric-sub" id="curr-est">I_3S: 372 mA • ~71 min</div>
+      </div>
+    </div>
+
+    <h2>Apoyo Tetrápode Alternado (180° Doble-D)</h2>
+    <div style="font-size:9.5px; color:var(--muted);">Lado Izquierdo (+Y • Motor N20 L):</div>
     <div class="gait-bar">
       <div class="foot-ind" id="ind-L1">L1 (0°)</div>
       <div class="foot-ind" id="ind-L2">L2 (180°)</div>
       <div class="foot-ind" id="ind-L3">L3 (180°)</div>
       <div class="foot-ind" id="ind-L4">L4 (0°)</div>
     </div>
-    <div style="font-size:9.8px;color:var(--muted);margin:5px 0 2px;">Banco Derecho (-Y, Motor N20 #2):</div>
+    <div style="font-size:9.5px; color:var(--muted); margin-top:4px;">Lado Derecho (-Y • Motor N20 R):</div>
     <div class="gait-bar">
       <div class="foot-ind" id="ind-R1">R1 (180°)</div>
       <div class="foot-ind" id="ind-R2">R2 (0°)</div>
       <div class="foot-ind" id="ind-R3">R3 (0°)</div>
       <div class="foot-ind" id="ind-R4">R4 (180°)</div>
     </div>
-
-    <h2>Desglose de Peso V7 (Ultra-Ligera Carrera)</h2>
-    <table class="spec-table">
-      <tr><td>PLA FDM (chasis + 16 eng. + patas aligeradas + tapones)</td><td id="w-pla">-- g</td></tr>
-      <tr><td>Rayos bicicleta Ø2.0 mm (acero baja fricción)</td><td id="w-steel">-- g</td></tr>
-      <tr><td>2× Motorreductores N20 (6V, 1000 RPM)</td><td>20.0 g</td></tr>
-      <tr><td>1× LiPo 2S 850 mAh (76.5×18.5×16.5 bahía)</td><td>48.0 g</td></tr>
-      <tr><td>PCB V13: ESP32-C3 + TB6612 + MP1584 + GY-521 + OLED</td><td>29.0 g</td></tr>
-      <tr><td><strong>PESO TOTAL RTR V7</strong></td><td id="w-total" class="spec-good">-- g</td></tr>
-    </table>
-
-    <h2>Cinemática Ultra-Plana y Velocidad (272.7 RPM)</h2>
-    <table class="spec-table">
-      <tr><td>Variación vertical en apoyo (&lt; 1.2 mm)</td><td id="flat-val" class="spec-good">-- mm / --%</td></tr>
-      <tr><td>Postura tuck-in (∠BCP / tuck)</td><td id="ang-val" class="spec-good">--° / +-- mm</td></tr>
-      <tr><td>Zancada plana / Elevación pie</td><td id="stride-val">-- mm / -- mm</td></tr>
-      <tr><td>Despeje al suelo (≥ 26 mm)</td><td id="belly-val" class="spec-good">28.0 mm ✓</td></tr>
-      <tr><td>Pista 5 m / 12 m (@ 272.7 RPM)</td><td id="track-time" class="spec-good">-- s / -- s</td></tr>
-      <tr><td>Autonomía LiPo 2S 850 mAh</td><td id="bat-time">-- min</td></tr>
-    </table>
 
     <h2>PCB KLANN V13 (1 cara B.Cu • 88.0 × 32.0 mm)</h2>
     <table class="spec-table">
@@ -341,61 +559,71 @@
       <a href="pcb_v13/Klann_V13_fabricacion.zip" download>📦 Gerber + Drill PTH/NPTH + KiCad</a>
     </div>
 
-    <h2>Auditoría Booleana + Grafo Conexo (OCP)</h2>
-    <div id="audit-detail" style="font-size:10.1px;line-height:1.48;color:#94a3b8;">
-      Cargando métricas desde <code>./spider_metrics_klann.json</code>...
-    </div>
+    <h2>Métricas CAD Reales (`spider_metrics_klann.json`)</h2>
+    <table class="spec-table">
+      <tr><td>Envolvente máx. 360° (≤ 200×200)</td><td id="m-env" class="good">-- × -- mm</td></tr>
+      <tr><td>Paredes celosía (4×) vs V7 (8×)</td><td id="m-walls" class="good">23.2 g (-61.9%)</td></tr>
+      <tr><td>Engranajes 1 etapa (16T→24T, m=1.20)</td><td id="m-gears" class="good">6 piezas (11.1 g)</td></tr>
+      <tr><td>Peso PLA FDM / Rayos acero (6×)</td><td id="m-pla">-- g / -- g</td></tr>
+      <tr><td><strong>Peso Total RTR (con Tattu 3S)</strong></td><td id="m-rtr" class="good">-- g</td></tr>
+      <tr><td>Cinemática plana / Zancada / Elev.</td><td id="m-kin">--</td></tr>
+      <tr><td>Tolerancias PLA (Junta / Axial / CD)</td><td id="m-tol">+0.30 / 0.35 / +0.20 mm</td></tr>
+    </table>
   </div>
 
-  <div class="bottom-hint">1 dedo: rotar • 2 dedos: zoom / mover • Botones superiores para Controles y Métricas</div>
+  <div class="bottom-hint">Arrastra: rotar • Rueda: zoom • Clic derecho: mover • W/A/S/D: conducir • Espacio: Stop</div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { KlannPCBSimulator } from './pcb_electrical_sim.js';
 
-    const hudLeft = document.getElementById('hud-left');
-    const hudRight = document.getElementById('hud-right');
-    const mobCtrl = document.getElementById('mob-ctrl');
-    const mobInfo = document.getElementById('mob-info');
-    mobCtrl.addEventListener('click', () => {
-      const willOpen = !hudLeft.classList.contains('open');
-      hudLeft.classList.toggle('open', willOpen);
-      hudRight.classList.remove('open');
-      mobCtrl.classList.toggle('active', willOpen);
-      mobInfo.classList.remove('active');
-    });
-    mobInfo.addEventListener('click', () => {
-      const willOpen = !hudRight.classList.contains('open');
-      hudRight.classList.toggle('open', willOpen);
-      hudLeft.classList.remove('open');
-      mobInfo.classList.toggle('active', willOpen);
-      mobCtrl.classList.remove('active');
-    });
+    const pcbSim = new KlannPCBSimulator();
+    const clickable3D = [];
+    let activeTab = '3d';
 
+    // =========================================================================
+    // 1. CAD-TO-THREE TRANSFORM HELPERS (EXACT PARITY WITH generate_cad_klann.py)
+    // =========================================================================
     function setPlaneMatrix(obj, ox, oy, oz, xDir, normal) {
       const yx = normal[1] * xDir[2] - normal[2] * xDir[1];
       const yy = normal[2] * xDir[0] - normal[0] * xDir[2];
       const yz = normal[0] * xDir[1] - normal[1] * xDir[0];
       const m = new THREE.Matrix4();
-      m.set(xDir[0], yx, normal[0], ox,  xDir[1], yy, normal[1], oy,  xDir[2], yz, normal[2], oz,  0, 0, 0, 1);
+      m.set(
+        xDir[0], yx, normal[0], ox,
+        xDir[1], yy, normal[1], oy,
+        xDir[2], yz, normal[2], oz,
+        0, 0, 0, 1
+      );
       obj.matrixAutoUpdate = false;
       obj.matrix.copy(m);
     }
 
-    function placeWallOnBand(obj, z0, yS, band) {
-      if (yS > 0) setPlaneMatrix(obj, 0, band[0], z0, [-1, 0, 0], [0, 1, 0]);
-      else        setPlaneMatrix(obj, 0, -band[0], z0, [1, 0, 0], [0, -1, 0]);
+    function placeTrussWall(obj, z0, yS, band, bossesInward, yOff = 0) {
+      const b0 = band[0] + yOff, b1 = band[1] + yOff;
+      if (!bossesInward) {
+        if (yS > 0) setPlaneMatrix(obj, 0,  b0, z0, [-1, 0, 0], [0,  1, 0]);
+        else        setPlaneMatrix(obj, 0, -b0, z0, [ 1, 0, 0], [0, -1, 0]);
+      } else {
+        if (yS > 0) setPlaneMatrix(obj, 0,  b1, z0, [ 1, 0, 0], [0, -1, 0]);
+        else        setPlaneMatrix(obj, 0, -b1, z0, [-1, 0, 0], [0,  1, 0]);
+      }
     }
-    function placeSymLink(obj, ox, oz, ang, yS, band, bossInward = false) {
+
+    function placeSymLink(obj, ox, oz, ang, yS, band, flipNormal = false, yOff = 0) {
       const xd = [Math.cos(ang), 0, Math.sin(ang)];
-      if (!bossInward) setPlaneMatrix(obj, ox, yS > 0 ? band[0] : -band[0], oz, xd, [0, yS, 0]);
-      else             setPlaneMatrix(obj, ox, yS > 0 ? band[1] : -band[1], oz, xd, [0, -yS, 0]);
+      const b0 = band[0] + yOff, b1 = band[1] + yOff;
+      if (!flipNormal) setPlaneMatrix(obj, ox, yS > 0 ? b0 : -b0, oz, xd, [0,  yS, 0]);
+      else             setPlaneMatrix(obj, ox, yS > 0 ? b1 : -b1, oz, xd, [0, -yS, 0]);
     }
-    function placeFlatLink(obj, ox, oz, ang, yS, band, flipY = false) {
+
+    function placeFlatLink(obj, ox, oz, ang, yS, band, flipY = false, yOff = 0) {
       const xd = [Math.cos(ang), 0, Math.sin(ang)];
-      const yMax = yS > 0 ? band[1] : -band[0];
-      const yMin = yS > 0 ? band[0] : -band[1];
+      const b0 = band[0] + yOff, b1 = band[1] + yOff;
+      const yMax = yS > 0 ? b1 : -b0;
+      const yMin = yS > 0 ? b0 : -b1;
       if (!flipY) setPlaneMatrix(obj, ox, yMax, oz, xd, [0, -1, 0]);
       else        setPlaneMatrix(obj, ox, yMin, oz, xd, [0,  1, 0]);
     }
@@ -409,14 +637,16 @@
       return [mx + branch * h * (-dz / d), mz + branch * h * (dx / d)];
     }
 
+    // =========================================================================
+    // 2. THREE.JS SCENE, LIGHTING, ARENA FLOOR & CAMERA
+    // =========================================================================
     const wrap = document.getElementById('canvas-wrap');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x070b12);
-    scene.fog = new THREE.Fog(0x070b12, 500, 1400);
+    scene.background = new THREE.Color(0x070b13);
+    scene.fog = new THREE.Fog(0x070b13, 520, 1500);
 
-    const isMobile = window.innerWidth <= 960;
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 2200);
-    camera.position.set(isMobile ? 215 : 175, isMobile ? 142 : 118, isMobile ? 225 : 185);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 2400);
+    camera.position.set(170, 125, 175);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -428,106 +658,141 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.enablePan = true;
-    controls.enableZoom = true;
-    controls.minDistance = 55;
-    controls.maxDistance = 520;
+    controls.minDistance = 48;
+    controls.maxDistance = 540;
     controls.maxPolarAngle = Math.PI * 0.495;
-    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    controls.target.set(0, 44, 0);
+    controls.target.set(0, 48, 0);
 
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
-    dirLight.position.set(180, 310, 160);
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.15));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.48);
+    dirLight.position.set(175, 320, 165);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-    const dCam = 165;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    const dCam = 190;
     dirLight.shadow.camera.left = -dCam; dirLight.shadow.camera.right = dCam;
     dirLight.shadow.camera.top = dCam; dirLight.shadow.camera.bottom = -dCam;
     scene.add(dirLight);
-    const rim = new THREE.DirectionalLight(0x38bdf8, 0.45);
-    rim.position.set(-190, 110, -150);
-    scene.add(rim);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    rimLight.position.set(-185, 115, -160);
+    scene.add(rimLight);
 
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(2200, 2200),
-      new THREE.MeshStandardMaterial({ color: 0x0e1522, roughness: 0.9, metalness: 0.06 })
+      new THREE.PlaneGeometry(2400, 2400),
+      new THREE.MeshStandardMaterial({ color: 0x0d1422, roughness: 0.90, metalness: 0.06 })
     );
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
 
-    const gridGroup = new THREE.Group();
-    const grid = new THREE.GridHelper(1200, 60, 0x334155, 0x1a2436);
-    grid.position.y = 0.15; gridGroup.add(grid); scene.add(gridGroup);
+    const grid = new THREE.GridHelper(1400, 70, 0x334155, 0x182336);
+    grid.position.y = 0.15;
+    scene.add(grid);
 
+    // 200x200 mm Envelope Reference Box (toggleable)
     const limitGroup = new THREE.Group();
     const limitWire = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(200, 96, 200)),
-      new THREE.LineDashedMaterial({ color: 0x10b981, dashSize: 6, gapSize: 4, transparent: true, opacity: 0.60 })
+      new THREE.LineDashedMaterial({ color: 0x10b981, dashSize: 6, gapSize: 4, transparent: true, opacity: 0.55 })
     );
-    limitWire.computeLineDistances(); limitWire.position.set(0, 48, 0); limitGroup.add(limitWire);
-    limitGroup.add(new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-100, 0.4, -100), new THREE.Vector3(100, 0.4, -100),
-        new THREE.Vector3(100, 0.4, 100),   new THREE.Vector3(-100, 0.4, 100),
-        new THREE.Vector3(-100, 0.4, -100),
-      ]),
-      new THREE.LineBasicMaterial({ color: 0x22c55e })
-    ));
+    limitWire.computeLineDistances();
+    limitWire.position.set(0, 48, 0);
+    limitGroup.add(limitWire);
+    limitGroup.visible = false;
     scene.add(limitGroup);
 
+    // World Robot Pivot (moves & rotates on arena floor during differential drive!)
+    const worldPivot = new THREE.Group();
+    scene.add(worldPivot);
     const robotRoot = new THREE.Group();
-    robotRoot.rotation.x = -Math.PI / 2;
-    scene.add(robotRoot);
+    robotRoot.rotation.x = -Math.PI / 2; // CAD (X, Y, Z) -> Three (X, Z, -Y)
+    worldPivot.add(robotRoot);
 
-    const matChassis  = new THREE.MeshStandardMaterial({ color: 0x1e2532, roughness: 0.44, metalness: 0.25 });
-    const matDeck     = new THREE.MeshStandardMaterial({ color: 0x2a3548, roughness: 0.42, metalness: 0.26 });
-    const matWall     = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.44, metalness: 0.24 });
+    // =========================================================================
+    // 3. MATERIALS & LIVE OLED 128x64 CANVAS TEXTURE (SHARED BY HUD & 3D ROBOT!)
+    // =========================================================================
+    const matChassis  = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.44, metalness: 0.25 });
+    const matDeck     = new THREE.MeshStandardMaterial({ color: 0x243044, roughness: 0.42, metalness: 0.26 });
+    const matWall     = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.28 });
     const matSpacer   = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.40, metalness: 0.20 });
-    const matPinion   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.34, metalness: 0.18 });
-    const matComp     = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.34, metalness: 0.18 });
-    const matGear22   = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.34, metalness: 0.16 });
-    const matCrank    = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.15 });
-    const matLegA     = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.36, metalness: 0.14 });
-    const matLegB     = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.36, metalness: 0.14 });
-    const matLowR     = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.38, metalness: 0.15 });
+    const matPinion   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.30, metalness: 0.20 });
+    const matGear24   = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.30, metalness: 0.18 });
+    const matCrank    = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.34, metalness: 0.15 });
+    const matLegA     = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.14 });
+    const matLegB     = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35, metalness: 0.14 });
+    const matLowR     = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.36, metalness: 0.15 });
     const matUpR      = new THREE.MeshStandardMaterial({ color: 0xc084fc, roughness: 0.36, metalness: 0.15 });
-    const matCoupler  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.36, metalness: 0.15 });
-    const matSteel    = new THREE.MeshStandardMaterial({ color: 0xd8e2ee, roughness: 0.22, metalness: 0.85 });
-    const matBrass    = new THREE.MeshStandardMaterial({ color: 0xd9b33a, roughness: 0.28, metalness: 0.78 });
+    const matCoupler  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.15 });
+    const matSteel    = new THREE.MeshStandardMaterial({ color: 0xdbe4f0, roughness: 0.20, metalness: 0.86 });
+    const matBrass    = new THREE.MeshStandardMaterial({ color: 0xd9b33a, roughness: 0.26, metalness: 0.80 });
     const matCap      = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.36, metalness: 0.12 });
 
-    const cadToThree = (x, y, z) => new THREE.Vector3(x, z, -y);
+    const oledCanvas = document.getElementById('oled-canvas');
+    const oledCtx = oledCanvas.getContext('2d');
+    const oledTex = new THREE.CanvasTexture(oledCanvas);
+    oledTex.minFilter = THREE.NearestFilter;
+    oledTex.magFilter = THREE.NearestFilter;
+
+    // 3D Floating Callout Labels (sprite texture helper)
+    const labelSprites = [];
+    function makeLabelSprite(text, bgColor = '#0f172a', borderColor = '#38bdf8') {
+      const c = document.createElement('canvas');
+      c.width = 280; c.height = 56;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(4, 4, 272, 48, 10);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 21px Segoe UI, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 140, 29);
+      const tex = new THREE.CanvasTexture(c);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.scale.set(28, 5.6, 1);
+      sp.visible = false;
+      labelSprites.push(sp);
+      return sp;
+    }
+
+    // =========================================================================
+    // 4. LOAD LIVE V8 STL & JSON ASSETS FROM /cad/ (cad_export_klann/)
+    // =========================================================================
     const loader = new STLLoader();
     const loaderBar = document.getElementById('loader-bar');
     const loaderText = document.getElementById('loader-text');
     const loaderOverlay = document.getElementById('loader-overlay');
 
     let loadedAssets = 0;
-    const totalAssets = 18;
-    const bumpProgress = (label) => {
+    const totalAssets = 15;
+    const bump = (name) => {
       loadedAssets += 1;
-      const pct = Math.min(100, Math.round((loadedAssets / totalAssets) * 100));
-      loaderBar.style.width = `${pct}%`;
-      loaderText.textContent = `Cargando ${label} (${loadedAssets}/${totalAssets})...`;
+      loaderBar.style.width = `${Math.min(100, Math.round((loadedAssets / totalAssets) * 100))}%`;
+      loaderText.textContent = `Cargando /cad/${name} (${loadedAssets}/${totalAssets})...`;
     };
     const loadSTL = (file) => new Promise((resolve, reject) => {
-      loader.load(`./${file}`, (geo) => { bumpProgress(file); resolve(geo); }, undefined, reject);
+      loader.load(`cad/${file}?v=13`, (geo) => { bump(file); resolve(geo); }, undefined, reject);
     });
 
-    let CFG = null, KIN = null, YTAB = null;
-    let Z_CRK = 47.06, Z_CMP = 62.36, Z_N20 = 55.50, X_N20 = 14.68, ADV_REAL_MM = 60.5, RATIO_TOT = 3.667;
-    const wallNodes = [], capNodes = [], elecNodes = [], gearRigs = [], legRigs = [];
+    let CFG = null, KIN = null, YTAB = null, BAUD = null;
+    let Z_CRK = 47.04, Z_N20 = 58.60, CX = 21.26, Z_BASE_BOT = 26.40, Z_TRAY_BOT = 69.00;
+    let ADV_REAL_MM = 60.5;
+
+    // Animated & Explodable Object Registries
+    const wallRigs = [];
+    const gearRigs = [];
+    const legRigs = [];
+    const capNodes = [];
+    const explodeZItems = [];  // { obj, baseZ, dzMax }
+    const explodeYItems = [];  // { obj, baseY, yS, dyMax }
     const trailsGroup = new THREE.Group();
     robotRoot.add(trailsGroup);
 
-    const polyGeo = new THREE.BufferGeometry();
-    const polyMesh = new THREE.Mesh(polyGeo, new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.20, side: THREE.DoubleSide }));
-    polyMesh.position.y = 0.32; scene.add(polyMesh);
-    const polyOutline = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4ade80 }));
-    polyOutline.position.y = 0.48; scene.add(polyOutline);
-    const ringGeo = new THREE.RingGeometry(2.6, 4.6, 20); ringGeo.rotateX(-Math.PI / 2);
+    const ringGeo = new THREE.RingGeometry(2.6, 4.6, 20);
+    ringGeo.rotateX(-Math.PI / 2);
 
-    function solveKlannV7(cx, zCrk, thWorld, dirX) {
+    function solveKlannV8(cx, zCrk, thWorld, dirX) {
       const lCrk = CFG.l_crank_mm;
       const o6d = [CFG.o6_dx_mm, CFG.o6_dz_mm];
       const o4d = [CFG.o4_dx_mm, CFG.o4_dz_mm];
@@ -550,76 +815,271 @@
 
       const sx = -dirX;
       const mp = (pt) => [cx + sx * pt[0], zCrk + pt[1]];
-      return { O2: mp([0, 0]), O4: mp(o4d), O6: mp(o6d), A: mp(Al), B: mp(Bl), C: mp(Cl), D: mp(Dl), P: mp(Pl) };
+      const O2 = mp([0, 0]), O4 = mp(o4d), O6 = mp(o6d), A = mp(Al), B = mp(Bl), C = mp(Cl), D = mp(Dl), P = mp(Pl);
+
+      // Compute live transmission angles muB & muD
+      const dotAng = (u, v) => {
+        const d = (u[0]*v[0] + u[1]*v[1]) / (Math.hypot(u[0],u[1]) * Math.hypot(v[0],v[1]) + 1e-9);
+        return Math.acos(Math.max(-1, Math.min(1, d))) * 180 / Math.PI;
+      };
+      const muB = dotAng([A[0]-B[0], A[1]-B[1]], [O6[0]-B[0], O6[1]-B[1]]);
+      const muD = dotAng([C[0]-D[0], C[1]-D[1]], [O4[0]-D[0], O4[1]-D[1]]);
+      return { O2, O4, O6, A, B, C, D, P, muB, muD };
     }
 
     async function initRobot() {
-      const res = await fetch('./spider_metrics_klann.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status} cargando ./spider_metrics_klann.json`);
+      const res = await fetch('cad/spider_metrics_klann.json?v=13');
+      if (!res.ok) throw new Error(`HTTP ${res.status} cargando /cad/spider_metrics_klann.json`);
       const data = await res.json();
-      bumpProgress('spider_metrics_klann.json');
+      bump('spider_metrics_klann.json');
 
-      KIN = data.kinematics; CFG = KIN.params; YTAB = KIN.axial_y_table;
-      Z_CRK = KIN.z_crank_mm; Z_CMP = KIN.z_compound_mm; Z_N20 = KIN.z_n20_mm; X_N20 = KIN.n20_x_offset_mm;
-      RATIO_TOT = KIN.total_gear_ratio;
+      KIN = data.kinematics;
+      CFG = KIN.params;
+      YTAB = KIN.axial_y_table;
+      BAUD = data.boolean_audit;
+      Z_CRK = KIN.z_crank_mm;
+      Z_N20 = KIN.z_n20_mm;
+      CX = KIN.crank_x_mm;
+      Z_BASE_BOT = CFG.ground_clearance - 1.60;
+      Z_TRAY_BOT = CFG.tie_hi_z_world - 2.20;
+      ADV_REAL_MM = (KIN.stride_length_mm / (KIN.stance_duty_pct / 100.0)) * 0.92;
 
-      const wb = data.weight_breakdown_g, ba = data.boolean_audit, ga = ba.graph_audit, rp = data.race_performance;
-      const duty = KIN.stance_duty_pct / 100.0;
-      ADV_REAL_MM = (KIN.stride_length_mm / duty) * 0.92;
-
-      document.getElementById('bool-vol').textContent = `${ba.max_boolean_intersection_mm3.toFixed(4)} mm³`;
-      document.getElementById('conn-pct').textContent = `GRAFO ${ba.connectivity_pct.toFixed(0)}% (${ga.connected_nodes}/${ga.total_graph_nodes})`;
-      document.getElementById('env-val').textContent = `${KIN.max_envelope_length_mm.toFixed(1)} × ${KIN.max_envelope_width_mm.toFixed(1)} mm`;
-      document.getElementById('clr-val').textContent = `Despeje: ${KIN.ground_clearance_chassis_mm.toFixed(1)} mm • Luz: ${ga.max_axial_support_gap_mm.toFixed(2)} mm ✓`;
-      document.getElementById('rtr-pill').textContent = `${wb.total_rtr_g.toFixed(1)} g • ${rp.speed_real_cm_s.toFixed(1)} cm/s`;
-      document.getElementById('speed-6v').textContent = `${rp.crank_rpm_6v.toFixed(1)} RPM (${rp.steps_per_sec.toFixed(2)} pasos/s • ${RATIO_TOT.toFixed(2)}:1)`;
-
-      document.getElementById('w-pla').textContent = `${wb.pla_fdm_g.toFixed(1)} g`;
-      document.getElementById('w-steel').textContent = `${wb.spokes_steel_g.toFixed(1)} g (${data.spoke_cut_summary.raw_250mm_spokes_needed} rayos)`;
-      document.getElementById('w-total').textContent = `${wb.total_rtr_g.toFixed(1)} g`;
-      document.getElementById('flat-val').textContent = `${KIN.stance_vertical_var_mm.toFixed(2)} mm (<1.2) / ${KIN.stance_duty_pct.toFixed(1)}% ✓`;
-      document.getElementById('ang-val').textContent = `${KIN.knee_angle_BCP_mean_deg.toFixed(1)}° / +${KIN.tuck_in_mid_mm.toFixed(1)} mm`;
-      document.getElementById('stride-val').textContent = `${KIN.stride_length_mm.toFixed(1)} mm / ${KIN.lift_height_mm.toFixed(1)} mm`;
-      document.getElementById('belly-val').textContent = `${KIN.ground_clearance_chassis_mm.toFixed(1)} mm ✓`;
-      document.getElementById('track-time').textContent = `${rp.time_5m_s.toFixed(1)} s / ${rp.time_12m_s.toFixed(1)} s`;
-      document.getElementById('bat-time').textContent = `${rp.runtime_min_80dod.toFixed(1)} min`;
-
-      document.querySelector('#spoke-table-body tbody').innerHTML = data.spoke_cut_summary.cut_table.map(r =>
-        `<tr><td>${r.group.slice(0, 26)}</td><td><strong>${r.length_mm.toFixed(1)} mm</strong></td><td>×${r.qty}</td></tr>`
-      ).join('');
-
-      document.getElementById('audit-detail').innerHTML =
-        `• <strong>Dual N20 1000 RPM (3.67:1):</strong> 12T → 24T/12T → 22T (tracción diferencial)<br/>` +
-        `• Posiciones: <strong>${ba.angles_checked} (360°)</strong> | <strong>${ba.boolean_pairs_evaluated}</strong> pares B-Rep<br/>` +
-        `• Intersección máx.: <strong style="color:#4ade80">${ba.max_boolean_intersection_mm3.toFixed(4)} mm³</strong><br/>` +
-        `• Grafo único conexo: <strong style="color:#4ade80">${ga.connected_nodes}/${ga.total_graph_nodes} (${ba.connectivity_pct.toFixed(0)}%)</strong> • Luz: <strong>${ga.max_axial_support_gap_mm.toFixed(2)} mm</strong>`;
-
-      rpmSlider.value = Math.round(rp.crank_rpm_6v);
-      updateSpeedUI();
+      // Populate real metrics from spider_metrics_klann.json
+      const wb = data.weight_breakdown_g, ga = BAUD.graph_audit, tol = KIN.pla_dfm_tolerances_mm;
+      document.getElementById('bool-vol').textContent = `${BAUD.max_boolean_intersection_mm3.toFixed(4)} mm³`;
+      document.getElementById('bool-pairs').textContent = BAUD.boolean_pairs_evaluated;
+      document.getElementById('conn-pct').textContent = `${ga.connected_nodes}/${ga.total_graph_nodes} (${BAUD.connectivity_pct.toFixed(0)}%)`;
+      document.getElementById('axial-gap').textContent = `${ga.max_axial_support_gap_mm.toFixed(2)} mm`;
+      document.getElementById('m-env').textContent = `${KIN.max_envelope_length_mm.toFixed(1)} × ${KIN.max_envelope_width_mm.toFixed(1)} mm`;
+      const wallBom = data.bom.find(b => b.file === 'pared_celosia_klann');
+      const wallFdm = wallBom ? (wallBom.solid_mass_g * 0.80) : 23.2;
+      document.getElementById('m-walls').textContent = `${wallFdm.toFixed(1)} g (-${(100*(1 - wallFdm/60.9)).toFixed(1)}%)`;
+      document.getElementById('m-pla').textContent = `${wb.pla_fdm_g.toFixed(1)} g / ${wb.spokes_steel_g.toFixed(1)} g`;
+      document.getElementById('m-rtr').textContent = `${wb.total_rtr_g.toFixed(1)} g`;
+      document.getElementById('m-kin').textContent = `${KIN.stance_vertical_var_mm.toFixed(2)} mm • ${KIN.stride_length_mm.toFixed(1)} / ${KIN.lift_height_mm.toFixed(1)} mm`;
+      document.getElementById('m-tol').textContent = `+${tol.moving_joint_diametral_clr.toFixed(2)} / ${tol.axial_clearance.toFixed(2)} / +${tol.gear_cd_allowance.toFixed(2)} mm`;
 
       const [
-        geoBase, geoDeck, geoTray, geoClamp, geoPIn, geoPMed, geoPBIn, geoPBOut,
-        geoP12, geoComp, geoG22, geoCrk, geoLowR, geoUpR, geoCoup, geoLeg, geoCap
+        geoBase, geoDeck, geoTray, geoClamp, geoWall,
+        geoP16, geoG24, geoCrk, geoLowR, geoUpR, geoCoup, geoLeg, geoCap, geoPcbSub
       ] = await Promise.all([
         loadSTL('chasis_base_klann.stl'),
         loadSTL('placa_motores_oled.stl'),
-        loadSTL('bandeja_control_v7.stl'),
+        loadSTL('bandeja_electronica_v8.stl'),
         loadSTL('abrazadera_n20_klann.stl'),
-        loadSTL('pared_interna_klann.stl'),
-        loadSTL('pared_media_A_klann.stl'),
-        loadSTL('pared_B_in_klann.stl'),
-        loadSTL('pared_B_out_klann.stl'),
-        loadSTL('pinon_n20_12t.stl'),
-        loadSTL('engranaje_compuesto_24_12t.stl'),
-        loadSTL('engranaje_22t.stl'),
+        loadSTL('pared_celosia_klann.stl'),
+        loadSTL('pinon_n20_16t.stl'),
+        loadSTL('engranaje_24t.stl'),
         loadSTL('manivela_klann.stl'),
         loadSTL('balancin_inferior_klann.stl'),
         loadSTL('balancin_superior_klann.stl'),
         loadSTL('biela_acopladora_klann.stl'),
-        loadSTL('pata_klann_v7.stl'),
+        loadSTL('pata_klann_v8.stl'),
         loadSTL('tapon_rayo_2mm.stl'),
+        loadSTL('pcb_sustrato_klann_v8.stl'),
       ]);
 
+      // --- A) 3-Deck Core Chassis (Explodable along Z!) ---
+      const baseM = new THREE.Mesh(geoBase, matChassis);
+      baseM.position.set(0, 0, Z_BASE_BOT);
+      baseM.castShadow = true; baseM.receiveShadow = true;
+      robotRoot.add(baseM);
+      explodeZItems.push({ obj: baseM, baseZ: Z_BASE_BOT, dzMax: -20 });
+
+      const deckM = new THREE.Mesh(geoDeck, matDeck);
+      deckM.position.set(0, 0, CFG.z_motor_deck_bot);
+      deckM.castShadow = true; deckM.receiveShadow = true;
+      robotRoot.add(deckM);
+      explodeZItems.push({ obj: deckM, baseZ: CFG.z_motor_deck_bot, dzMax: 0 });
+
+      const trayM = new THREE.Mesh(geoTray, matDeck);
+      trayM.position.set(0, 0, Z_TRAY_BOT);
+      trayM.castShadow = true; trayM.receiveShadow = true;
+      robotRoot.add(trayM);
+      explodeZItems.push({ obj: trayM, baseZ: Z_TRAY_BOT, dzMax: +20 });
+
+      // --- B) Internal Real Hardware Modules (Detailed 3D Assemblies!) ---
+      // 1) Tattu R-Line 3S 550 mAh 95C LiPo + XT30 Plug
+      const lipoGrp = new THREE.Group();
+      const lipoBody = new THREE.Mesh(new THREE.BoxGeometry(CFG.lipo_l, CFG.lipo_w, CFG.lipo_h), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35 }));
+      const xt30 = new THREE.Mesh(new THREE.BoxGeometry(6.5, 9.5, 5.2), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }));
+      xt30.position.set(-CFG.lipo_l / 2 - 3.0, 0, 0);
+      const lblLipo = makeLabelSprite('Tattu 3S 550mAh 95C', '#0f172a', '#60a5fa');
+      lblLipo.position.set(0, 0, -14);
+      lipoGrp.add(lipoBody, xt30, lblLipo);
+      const zLipo0 = Z_BASE_BOT + 4.40 + CFG.lipo_h / 2;
+      lipoGrp.position.set(0, 0, zLipo0);
+      robotRoot.add(lipoGrp);
+      explodeZItems.push({ obj: lipoGrp, baseZ: zLipo0, dzMax: -10 });
+
+      // 2) Dual Symmetric N20 Motors at X = 0, Y = +/-21.0 mm
+      for (const yDir of [+1, -1]) {
+        const mGrp = new THREE.Group();
+        const ym = yDir * CFG.n20_body_y_center;
+        const gb = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 10), matBrass);
+        gb.position.set(0, yDir * 8.0, 0);
+        const cn = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 10), matSteel);
+        cn.position.set(0, -yDir * 4.5, 0);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 10, 14), matSteel);
+        sh.position.set(0, yDir * 17.5, 0);
+        const cl = new THREE.Mesh(geoClamp, matWall);
+        cl.position.set(0, 0, 5.05);
+        mGrp.add(gb, cn, sh, cl);
+        mGrp.position.set(0, ym, Z_N20);
+        robotRoot.add(mGrp);
+        explodeYItems.push({ obj: mGrp, baseY: ym, yS: yDir, dyMax: 8 });
+      }
+
+      // 3) Bulk Capacitor 470 uF / 25 V on middle deck
+      const capGrp = new THREE.Group();
+      const capCyl = new THREE.Mesh(new THREE.CylinderGeometry(CFG.bulk_cap_d / 2, CFG.bulk_cap_d / 2, CFG.bulk_cap_l, 16), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.32, metalness: 0.3 }));
+      capCyl.rotation.z = Math.PI / 2;
+      const capStripe = new THREE.Mesh(new THREE.CylinderGeometry(CFG.bulk_cap_d / 2 + 0.08, CFG.bulk_cap_d / 2 + 0.08, 2.2, 16), matSteel);
+      capStripe.rotation.z = Math.PI / 2; capStripe.position.x = -3.8;
+      capGrp.add(capCyl, capStripe);
+      const zCap0 = CFG.z_motor_deck_bot + CFG.motor_deck_t + CFG.bulk_cap_d / 2 + 0.15;
+      capGrp.position.set(19.25, 0, zCap0);
+      robotRoot.add(capGrp);
+      explodeZItems.push({ obj: capGrp, baseZ: zCap0, dzMax: +7 });
+
+      // 4) Live 3D OLED 0.96" Screen inclined 25° on nose (with real-time CanvasTexture!)
+      const tilt = (CFG.oled_tilt_deg * Math.PI) / 180;
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      const xF0 = 61.8, zF0 = CFG.z_motor_deck_bot + CFG.motor_deck_t;
+      const oledGrp = new THREE.Group();
+      const oledPcb = new THREE.Mesh(new THREE.BoxGeometry(CFG.oled_w, CFG.oled_h, 2.2), new THREE.MeshStandardMaterial({ color: 0x0b2e5e, roughness: 0.38 }));
+      const oledGlass = new THREE.Mesh(new THREE.PlaneGeometry(22.5, 13.5), new THREE.MeshBasicMaterial({ map: oledTex }));
+      oledGlass.position.set(0, 1.0, 1.22);
+      const lblOled = makeLabelSprite('OLED 0.96" SSD1306 (25°)', '#0f172a', '#38bdf8');
+      lblOled.position.set(0, 18, 6);
+      oledGrp.add(oledPcb, oledGlass, lblOled);
+      setPlaneMatrix(oledGrp, xF0 - 14.9 * st + 1.2 * ct, 0, zF0 + 14.9 * ct + 1.2 * st, [0, 1, 0], [ct, 0, st]);
+      robotRoot.add(oledGrp);
+
+      // 5) Custom 2-Layer FR-4 PCB (`KLANN_V8_PCB_R1`: 88.0 x 32.0 x 1.60 mm) seated on 4x 3.0 mm M2 standoffs!
+      const zPcbBot = Z_TRAY_BOT + 4.40 + 3.00; // 76.40 mm exact!
+      const pcbRoot = new THREE.Group();
+      const matPcbGreen = new THREE.MeshStandardMaterial({ color: 0x0b4a26, roughness: 0.34, metalness: 0.16 });
+      const matGoldPad  = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.85 });
+      const matJstWhite = new THREE.MeshStandardMaterial({ color: 0xebeae4, roughness: 0.45 });
+      const pcbSubMesh = new THREE.Mesh(geoPcbSub, matPcbGreen);
+      pcbSubMesh.castShadow = true; pcbSubMesh.receiveShadow = true;
+      pcbRoot.add(pcbSubMesh);
+
+      // 4x Golden M2 Mounting Rings + Antenna Keep-Out visual marker on top copper
+      const m2RingGeo = new THREE.RingGeometry(1.12, 2.30, 18);
+      for (const [mx, my] of [[-32, -13], [-32, 13], [32, -13], [32, 13]]) {
+        const rg = new THREE.Mesh(m2RingGeo, matGoldPad);
+        rg.position.set(mx, my, 1.64);
+        pcbRoot.add(rg);
+      }
+      const keepOutMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.2, 10.4),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      keepOutMesh.position.set(-22.5, 0, 1.65);
+      pcbRoot.add(keepOutMesh);
+
+      // Populated On-Board Connectors, Switch, Bulk Cap C2, Ceramic C1/C3, Diode D1 & Passives (Clickable in 3D!)
+      const mkBox = (ref, x, y, wx, wy, hz, col) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(wx, wy, hz), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+        m.position.set(x, y, 1.60 + hz / 2);
+        m.userData.pcbRef = ref;
+        clickable3D.push(m);
+        pcbRoot.add(m);
+      };
+      mkBox('J_BAT',   -18.5, +13.3, 10.5, 5.2, 6.0, 0xfacc15); // J_BAT XT30 3S
+      mkBox('SW1',     -8.0,  +13.3,  9.0, 4.4, 5.2, 0x1e293b); // SW1 Main Switch
+      mkBox('C3',      +0.5,  +13.2,  5.2, 3.0, 3.8, 0xf59e0b); // C3 100nF VM
+      mkBox('J_MOT_A', +8.2,  +13.2,  7.4, 5.0, 5.8, 0xebeae4); // J_MOT_A JST-XH 2P
+      mkBox('J_MOT_B', +17.4, +13.2,  7.4, 5.0, 5.8, 0xebeae4); // J_MOT_B JST-XH 2P
+      mkBox('J_OLED',  +41.5,   0.0,  4.8, 12.0, 5.8, 0xebeae4); // J_OLED JST-XH 4P
+      mkBox('D1',      +33.2,  -8.5,  9.5, 3.0, 3.2, 0x18181b); // D1 1N5819 Schottky
+      mkBox('R1',      +13.0, -12.6,  9.2, 2.6, 2.6, 0x38bdf8); // R1 10k STBY
+      mkBox('R2',       -6.0, -12.6,  9.2, 2.6, 2.6, 0x38bdf8); // R2 100k
+      mkBox('R3',      -16.8, -12.6,  9.2, 2.6, 2.6, 0x38bdf8); // R3 27k
+      mkBox('C1',      -25.1, -12.6,  5.2, 3.0, 3.6, 0xf59e0b); // C1 100nF ADC
+      const c2Mesh = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.0, 11.5, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 }));
+      c2Mesh.rotation.x = Math.PI / 2; c2Mesh.position.set(+25.4, +11.6, 1.60 + 5.75);
+      c2Mesh.userData.pcbRef = 'C2';
+      clickable3D.push(c2Mesh);
+      pcbRoot.add(c2Mesh);
+
+      const lblPcb = makeLabelSprite('PCB 1-CAPA VECTORIAL KLANN_V8_R2', '#064e3b', '#34d399');
+      lblPcb.position.set(0, -18, 8);
+      pcbRoot.add(lblPcb);
+
+      pcbRoot.position.set(0, 0, zPcbBot);
+      robotRoot.add(pcbRoot);
+      explodeZItems.push({ obj: pcbRoot, baseZ: zPcbBot, dzMax: +30 });
+
+      document.getElementById('chk-pcb').addEventListener('change', (e) => { pcbRoot.visible = e.target.checked; });
+
+      // Upper Control Deck Real PCB Modules seated directly on top of KLANN_V8_PCB (Z = 78.00 mm!)
+      const zPcb = zPcbBot + 1.60;
+      const addPcbModule = (ref, x, wX, wY, hZ, pcbCol, label, borderCol, extrasFn) => {
+        const g = new THREE.Group();
+        const pcb = new THREE.Mesh(new THREE.BoxGeometry(wX, wY, 1.6), new THREE.MeshStandardMaterial({ color: pcbCol, roughness: 0.42 }));
+        pcb.position.z = 0.8;
+        pcb.userData.pcbRef = ref;
+        clickable3D.push(pcb);
+        g.add(pcb);
+        if (extrasFn) extrasFn(g, wX, wY);
+        const sp = makeLabelSprite(label, '#0f172a', borderCol);
+        sp.position.set(0, 0, hZ + 9);
+        g.add(sp);
+        g.position.set(x, 0, zPcb);
+        robotRoot.add(g);
+        explodeZItems.push({ obj: g, baseZ: zPcb, dzMax: +46 });
+        return g;
+      };
+
+      // ESP32-C3 Super Mini (rear -X with silver USB-C!)
+      addPcbModule('U1', -32.05, CFG.esp32_c3_l, CFG.esp32_c3_w, 4.5, 0x111827, 'ESP32-C3 Super Mini', '#38bdf8', (g, wx) => {
+        const usbc = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.9, 3.2), matSteel);
+        usbc.position.set(-wx / 2 + 2.8, 0, 3.2);
+        const rf = new THREE.Mesh(new THREE.BoxGeometry(6.0, 6.0, 1.2), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 }));
+        rf.position.set(2.0, 0, 2.2);
+        const ant = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.4, 1.8), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
+        ant.position.set(wx / 2 - 2.2, 0, 2.5);
+        g.add(usbc, rf, ant);
+      });
+      // GY-521 MPU-6050 IMU (centered flat at CoG in quiet AGND island!)
+      addPcbModule('U3', -10.20, CFG.mpu6050_w, CFG.mpu6050_l, 3.2, 0x1d4ed8, 'GY-521 MPU-6050', '#60a5fa', (g) => {
+        const qfn = new THREE.Mesh(new THREE.BoxGeometry(4.0, 4.0, 1.0), new THREE.MeshStandardMaterial({ color: 0x090d14 }));
+        qfn.position.set(0, 0, 2.1);
+        g.add(qfn);
+      });
+      // TB6612FNG Dual Motor Driver (above N20s)
+      addPcbModule('U2', +10.39, CFG.tb6612_l, CFG.tb6612_w, 3.8, 0xb91c1c, 'TB6612FNG Dual', '#f87171', (g) => {
+        const ic = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.6, 1.5), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        ic.position.set(0, 0, 2.3);
+        g.add(ic);
+      });
+      // Buck DC-DC 5V Mini360
+      addPcbModule('U4', +30.30, 17.0, 11.0, 5.0, 0x047857, 'Buck 5.0V Mini360', '#34d399', (g) => {
+        const ind = new THREE.Mesh(new THREE.BoxGeometry(5.5, 5.5, 3.0), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        ind.position.set(-2.5, 1.8, 3.1);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 1.6, 12), matBrass);
+        pot.rotation.x = Math.PI / 2; pot.position.set(3.2, -2.5, 2.4);
+        g.add(ind, pot);
+      });
+
+      // Load real vectorial 1-layer PCB layout for the Live Electrical Simulator
+      try {
+        const pcbRes = await fetch('pcb/pcb_layout_live.json?v=13');
+        if (pcbRes.ok) {
+          pcbSim.layout = await pcbRes.json();
+          const a = pcbSim.layout.audit;
+          const drcEl = document.getElementById('pcb-drc-pill');
+          if (drcEl && a) {
+            drcEl.textContent = `DRC: ${a.drc.errors} err | Clr ${a.drc.min_clearance_mm.toFixed(2)}mm | ${a.connectivity.connected_nets}/${a.connectivity.total_nets} BFS | 0 dientes sierra | ${a.drc.total_jumpers} puentes H/V`;
+          }
+          initCompChips();
+        }
+      } catch (e) { console.warn('PCB layout live json not loaded:', e); }
+
+      // --- C) Physical Spokes & Caps Helper ---
       const mkSpokeWithCaps = (yIn, yOut) => {
         const g = new THREE.Group();
         const y0 = yIn - CFG.cap_pin_extra, y1 = yOut + CFG.cap_pin_extra;
@@ -630,101 +1090,76 @@
         const c2 = new THREE.Mesh(geoCap, matCap);
         setPlaneMatrix(c2, 0, yOut + 0.05, 0, [1, 0, 0], [0,  1, 0]);
         g.add(sp, c1, c2);
-        robotRoot.add(g); capNodes.push(g);
+        robotRoot.add(g);
+        capNodes.push(g);
         return g;
       };
 
-      const mkSpacer = (x, z, y0, y1) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(CFG.boss_od / 2, CFG.boss_od / 2, y1 - y0, 12), matSpacer);
-        m.position.set(x, 0.5 * (y0 + y1), z); robotRoot.add(m); wallNodes.push(m);
-      };
-
-      const baseM = new THREE.Mesh(geoBase, matChassis); baseM.position.set(0, 0, CFG.ground_clearance); baseM.castShadow = true; baseM.receiveShadow = true; robotRoot.add(baseM);
-      const deckM = new THREE.Mesh(geoDeck, matDeck);    deckM.position.set(0, 0, CFG.z_motor_deck_bot); deckM.castShadow = true; deckM.receiveShadow = true; robotRoot.add(deckM);
-      const trayM = new THREE.Mesh(geoTray, matDeck);    trayM.position.set(0, 0, CFG.z_ctrl_tray_bot);  trayM.castShadow = true; robotRoot.add(trayM); elecNodes.push(trayM);
-
-      const lipo = new THREE.Mesh(new THREE.BoxGeometry(CFG.lipo_l, CFG.lipo_w, CFG.lipo_h), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 }));
-      lipo.position.set(0, 0, CFG.ground_clearance + CFG.base_floor_t + CFG.lipo_h / 2); robotRoot.add(lipo);
-
-      for (const [xm, yDir] of [[-X_N20, 1], [X_N20, -1]]) {
-        const ym = yDir * CFG.n20_y_stagger;
-        const gb = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 10), matBrass); gb.position.set(xm, ym + yDir * 8.0, Z_N20); robotRoot.add(gb);
-        const cn = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 10), matSteel); cn.position.set(xm, ym - yDir * 4.5, Z_N20); robotRoot.add(cn);
-        const sh = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 10, 12), matSteel); sh.position.set(xm, yDir * 18.5, Z_N20); robotRoot.add(sh);
-        const cl = new THREE.Mesh(geoClamp, matWall); cl.position.set(xm, ym, Z_N20 + 5.05); robotRoot.add(cl);
+      // 3x Full-width triangulated chassis ties + 4x vertical corner spokes
+      for (const [tx, tz] of [[0, CFG.tie_low_z_world], [-CFG.tie_hi_x, CFG.tie_hi_z_world], [CFG.tie_hi_x, CFG.tie_hi_z_world]]) {
+        const gTie = mkSpokeWithCaps(-YTAB.pared_B_out[1], YTAB.pared_B_out[1]);
+        gTie.position.set(tx, 0, tz);
       }
-
-      const tilt = (CFG.oled_tilt_deg * Math.PI) / 180;
-      const ct = Math.cos(tilt), st = Math.sin(tilt);
-      const xF0 = 57.5, zF0 = CFG.z_motor_deck_bot + CFG.motor_deck_t;
-      const oledM = new THREE.Mesh(new THREE.BoxGeometry(CFG.oled_w, CFG.oled_h, 3.4), new THREE.MeshStandardMaterial({ color: 0x0b3b75, emissive: 0x062952, roughness: 0.3 }));
-      setPlaneMatrix(oledM, xF0 - 14.5 * st + 1.8 * ct, 0, zF0 + 14.5 * ct + 1.8 * st, [0, 1, 0], [ct, 0, st]);
-      robotRoot.add(oledM); elecNodes.push(oledM);
-
-      const zTop = CFG.z_ctrl_tray_bot + CFG.ctrl_tray_t;
-      const esp = new THREE.Mesh(new THREE.BoxGeometry(CFG.esp32_l, CFG.esp32_w, 5.5), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 }));
-      esp.position.set(-10, 0, zTop + 2.75); robotRoot.add(esp); elecNodes.push(esp);
-      const tb = new THREE.Mesh(new THREE.BoxGeometry(10, 18, 3.5), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4 }));
-      tb.position.set(25, 6, zTop + 1.75); robotRoot.add(tb); elecNodes.push(tb);
-      const bk = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 4.0), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4 }));
-      bk.position.set(25, -7.5, zTop + 2.0); robotRoot.add(bk); elecNodes.push(bk);
-
-      const zLow = CFG.ground_clearance + CFG.z_low_tie_loc;
-      const pi = YTAB.pared_interna, pm = YTAB.pared_media_A, bo = YTAB.pared_B_out;
-      for (const tx of [-CFG.chassis_tie_x, CFG.chassis_tie_x]) {
-        const gTie = mkSpokeWithCaps(-pi[1], pi[1]); gTie.position.set(tx, 0, zLow);
-      }
-      const hV = (CFG.z_ctrl_tray_bot + CFG.ctrl_tray_t) - CFG.ground_clearance;
-      for (const [vx, vy] of [[-35, -11.75], [-35, 11.75], [35, -11.75], [35, 11.75]]) {
+      const hV = (Z_TRAY_BOT + 4.40) - Z_BASE_BOT;
+      for (const [vx, vy] of [[-38, -14], [-38, 14], [38, -14], [38, 14]]) {
         const vs = new THREE.Mesh(new THREE.CylinderGeometry(CFG.spoke_r, CFG.spoke_r, hV, 10), matSteel);
-        vs.rotation.x = Math.PI / 2; vs.position.set(vx, vy, CFG.ground_clearance + hV / 2); robotRoot.add(vs); capNodes.push(vs);
+        vs.rotation.x = Math.PI / 2; vs.position.set(vx, vy, Z_BASE_BOT + hV / 2);
+        robotRoot.add(vs); capNodes.push(vs);
       }
 
-      const rCmp = +(CFG.z_crank_gear / CFG.z_comp_small);
-      const rN20 = -rCmp * (CFG.z_comp_big / CFG.z_n20_pinion);
-      const addGear = (geo, mat, ox, oz, yS, band, ratio, phaseOff = 0) => {
-        const m = new THREE.Mesh(geo, mat); m.castShadow = true; robotRoot.add(m);
-        gearRigs.push({ mesh: m, ox, oz, yS, band, ratio, phaseOff });
+      // --- D) 4 Triangulated Truss Walls & 6 Single-Stage Gears (3 per side!) ---
+      const yO2In = YTAB.A_plano1[0] + CFG.cbore_depth;
+      const yO2Out = YTAB.B_plano1[1] - CFG.cbore_depth;
+      const sRefR = solveKlannV8(-CX, Z_CRK, 0, -1);
+      const sRefF = solveKlannV8( CX, Z_CRK, 0,  1);
+      const ratioPin = -(CFG.z_crank_gear / CFG.z_n20_pinion); // -1.50!
+
+      const addGear = (geo, mat, ox, oz, yS, ratio, phaseOff) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true; m.receiveShadow = true;
+        robotRoot.add(m);
+        gearRigs.push({ mesh: m, ox, oz, yS, band: YTAB.gear_stage, ratio, phaseOff });
       };
 
       for (const yS of [+1, -1]) {
-        for (const [geo, key] of [[geoPIn, 'pared_interna'], [geoPMed, 'pared_media_A'], [geoPBIn, 'pared_B_in'], [geoPBOut, 'pared_B_out']]) {
-          const wm = new THREE.Mesh(geo, matWall); placeWallOnBand(wm, CFG.ground_clearance, yS, YTAB[key]);
-          wm.castShadow = true; wm.receiveShadow = true; robotRoot.add(wm); wallNodes.push(wm);
+        const wA = new THREE.Mesh(geoWall, matWall);
+        wA.castShadow = true; wA.receiveShadow = true;
+        robotRoot.add(wA);
+        wallRigs.push({ mesh: wA, yS, band: YTAB.pared_A_in, bossesInward: true, expOff: 22 });
+
+        const wB = new THREE.Mesh(geoWall, matWall);
+        wB.castShadow = true; wB.receiveShadow = true;
+        robotRoot.add(wB);
+        wallRigs.push({ mesh: wB, yS, band: YTAB.pared_B_out, bossesInward: false, expOff: 44 });
+
+        // ONLY 3 gears per side (1x 16T + 2x 24T, m=1.20, t=4.20 mm!)
+        addGear(geoP16, matPinion, 0,   Z_N20, yS, ratioPin, Math.PI / 16);
+        addGear(geoG24, matGear24, -CX, Z_CRK, yS, 1.0, 0);
+        addGear(geoG24, matGear24,  CX, Z_CRK, yS, 1.0, 0);
+
+        // Label on Left gearbox
+        if (yS > 0) {
+          const spG = makeLabelSprite('1 Etapa: 16T → 2×24T (m=1.2)', '#0f172a', '#f59e0b');
+          spG.position.set(0, 40, Z_N20 + 20);
+          robotRoot.add(spG);
+          explodeYItems.push({ obj: spG, baseY: 40, yS: +1, dyMax: 33 });
         }
-        const xmN20 = yS > 0 ? -X_N20 : X_N20;
-        addGear(geoP12,  matPinion, xmN20, Z_N20, yS, YTAB.gear_stage1, rN20, 0);
-        addGear(geoComp, matComp,   0,     Z_CMP, yS, YTAB.gear_stage1, rCmp, Math.PI / 12);
-        addGear(geoG22,  matComp,   0,     Z_CRK, yS, YTAB.gear_train_A, -1.0, Math.PI / 22);
-        addGear(geoG22,  matComp,   0,     Z_CRK, yS, YTAB.gear_train_B, -1.0, Math.PI / 22);
-        for (const cx of [-CFG.crank_x, CFG.crank_x]) {
-          addGear(geoG22, matGear22, cx, Z_CRK, yS, YTAB.gear_train_A, 1.0, 0);
-          addGear(geoG22, matGear22, cx, Z_CRK, yS, YTAB.gear_train_B, 1.0, 0);
-        }
-        for (const zb of [Z_CRK, Z_CMP, zLow]) {
-          const ya = yS > 0 ? pi[0] : -bo[1], yb = yS > 0 ? bo[1] : -pi[0];
-          const g = mkSpokeWithCaps(ya, yb); g.position.set(0, 0, zb);
-          const s0 = yS > 0 ? pm[1] + 0.35 : -(YTAB.pared_B_in[0] - 0.35);
-          const s1 = yS > 0 ? YTAB.pared_B_in[0] - 0.35 : -(pm[1] + 0.35);
-          mkSpacer(0, zb, s0, s1);
-        }
-        for (const tx of [-CFG.chassis_tie_x, CFG.chassis_tie_x]) {
-          mkSpacer(tx, zLow, yS > 0 ? 14.85 : -16.65, yS > 0 ? 16.65 : -14.85);
-        }
-        for (const sx of [-CFG.crank_x, 0, CFG.crank_x]) {
-          mkSpacer(sx, Z_CRK, yS > 0 ? YTAB.gear_stage1[0] : -YTAB.gear_stage1[1], yS > 0 ? YTAB.gear_stage1[1] : -YTAB.gear_stage1[0]);
-        }
-        for (const [yIn, yp1] of [[pi[0], YTAB.A_plano1], [YTAB.pared_B_in[0], YTAB.B_plano1]]) {
-          const yOut = yp1[1] - CFG.cbore_depth;
-          const ya = yS > 0 ? yIn : -yOut, yb = yS > 0 ? yOut : -yIn;
-          for (const cx of [-CFG.crank_x, CFG.crank_x]) {
-            const gO2 = mkSpokeWithCaps(ya, yb); gO2.position.set(cx, 0, Z_CRK);
-          }
+
+        // Continuous Double-D O2, O4, O6 through-spokes
+        for (const [xc, sRef] of [[-CX, sRefR], [CX, sRefF]]) {
+          const ya = yS > 0 ? yO2In : -yO2Out, yb = yS > 0 ? yO2Out : -yO2In;
+          mkSpokeWithCaps(ya, yb).position.set(xc, 0, Z_CRK);
+          const ya4 = yS > 0 ? YTAB.A_plano4[0] : -YTAB.B_plano4[1];
+          const yb4 = yS > 0 ? YTAB.B_plano4[1] : -YTAB.A_plano4[0];
+          mkSpokeWithCaps(ya4, yb4).position.set(sRef.O4[0], 0, sRef.O4[1]);
+          mkSpokeWithCaps(ya, yb).position.set(sRef.O6[0], 0, sRef.O6[1]);
         }
       }
 
-      for (const [lname, yS, bank, cx, dirX, phDeg] of CFG.legs_spec) {
-        const yp0 = bank === 'A' ? pm : bo;
+      // --- E) All 8 Tuck-In Klann Legs (Bank A inward, Bank B outward!) ---
+      for (const [lname, yS, bank, xSign, dirX, phDeg] of CFG.legs_spec) {
+        const xc = xSign * CX;
+        const isA = (bank === 'A');
         const yp1 = YTAB[`${bank}_plano1`], yp2 = YTAB[`${bank}_plano2`], yp3 = YTAB[`${bank}_plano3`], yp4 = YTAB[`${bank}_plano4`];
         const crk  = new THREE.Mesh(geoCrk, matCrank);
         const lowR = new THREE.Mesh(geoLowR, matLowR);
@@ -733,21 +1168,22 @@
         const upR  = new THREE.Mesh(geoUpR, matUpR);
         [crk, lowR, coup, leg, upR].forEach(m => { m.castShadow = true; m.receiveShadow = true; robotRoot.add(m); });
 
-        const mkLegSpoke = (yIn, yOut) => mkSpokeWithCaps(yS > 0 ? yIn : -yOut, yS > 0 ? yOut : -yIn);
-        const sol0 = solveKlannV7(cx, Z_CRK, 0, dirX);
-        const pO6 = mkLegSpoke(yp0[0], yp1[1] - CFG.cbore_depth); pO6.position.set(sol0.O6[0], 0, sol0.O6[1]);
-        const pO4 = mkLegSpoke(yp0[0], yp4[1]);                   pO4.position.set(sol0.O4[0], 0, sol0.O4[1]);
+        const mkJointPin = (bA, bB) => {
+          const yMin = Math.min(bA[0], bB[0]), yMax = Math.max(bA[1], bB[1]);
+          return mkSpokeWithCaps(yS > 0 ? yMin : -yMax, yS > 0 ? yMax : -yMin);
+        };
         const pins = {
-          A: mkLegSpoke(yp1[0], yp2[1]), B: mkLegSpoke(yp1[0], yp2[1]),
-          C: mkLegSpoke(yp2[0], yp3[1]), D: mkLegSpoke(yp3[0], yp4[1]),
+          A: mkJointPin(yp1, yp2), B: mkJointPin(yp1, yp2),
+          C: mkJointPin(yp2, yp3), D: mkJointPin(yp3, yp4),
         };
 
+        // 360° Foot Trajectory Curve (Green = flat stance, Amber = swing)
         const footY = yS * 0.5 * (yp3[0] + yp3[1]);
         const segPos = [], segCol = [];
         const colSt = new THREE.Color(0x22c55e), colSw = new THREE.Color(0xf59e0b);
-        for (let deg = 0; deg < 360; deg += 3) {
-          const s1 = solveKlannV7(cx, Z_CRK, (deg * Math.PI) / 180, dirX);
-          const s2 = solveKlannV7(cx, Z_CRK, ((deg + 3) * Math.PI) / 180, dirX);
+        for (let d = 0; d < 360; d += 3) {
+          const s1 = solveKlannV8(xc, Z_CRK, (d * Math.PI) / 180, dirX);
+          const s2 = solveKlannV8(xc, Z_CRK, ((d + 3) * Math.PI) / 180, dirX);
           segPos.push(s1.P[0], footY, s1.P[1] - CFG.tip_radius_mm, s2.P[0], footY, s2.P[1] - CFG.tip_radius_mm);
           const c = (s1.P[1] <= CFG.tip_radius_mm + 1.2 && s2.P[1] <= CFG.tip_radius_mm + 1.2) ? colSt : colSw;
           segCol.push(c.r, c.g, c.b, c.r, c.g, c.b);
@@ -755,104 +1191,457 @@
         const tGeo = new THREE.BufferGeometry();
         tGeo.setAttribute('position', new THREE.Float32BufferAttribute(segPos, 3));
         tGeo.setAttribute('color', new THREE.Float32BufferAttribute(segCol, 3));
-        trailsGroup.add(new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92 })));
+        trailsGroup.add(new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 })));
 
         const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide }));
-        ring.visible = false; scene.add(ring);
+        ring.visible = false;
+        worldPivot.add(ring);
 
-        legRigs.push({ lname, yS, bank, cx, dirX, phDeg, footY, yp1, yp2, yp3, yp4, crk, lowR, coup, leg, upR, pins, ring, ind: document.getElementById(`ind-${lname}`) });
+        legRigs.push({
+          lname, yS, bank, isA, xc, dirX, phDeg, footY, yp1, yp2, yp3, yp4,
+          crk, lowR, coup, leg, upR, pins, ring, ind: document.getElementById(`ind-${lname}`)
+        });
       }
 
-      updateKinematics(0);
+      updateKinematics(0, 0, 0);
       loaderOverlay.classList.add('hidden');
     }
 
-    let playing = true, walkingMode = true, rpm = 273, thetaRad = 0, traveledMM = 0;
+    // =========================================================================
+    // 5. INTERACTIVE STATE: DIFFERENTIAL DRIVE, EXPLODE, X-RAY, 3S BATTERY, IMU
+    // =========================================================================
+    let driveCmd = 'FORWARD'; // FORWARD | REVERSE | LEFT | RIGHT | STOP | SWEEP
+    let pwmPct = 80;
+    let vbat = 11.80;
+    let walkingArena = true;
+    let xrayOn = false;
+    let explodeTarget = 0.0, explodeCur = 0.0;
 
-    function updateKinematics(theta) {
-      const stancePts = [];
-      for (const g of gearRigs) placeSymLink(g.mesh, g.ox, g.oz, theta * g.ratio + g.phaseOff, g.yS, g.band, false);
+    let thetaL = 0.0, thetaR = 0.0;
+    let robotX = 0.0, robotZ = 0.0, robotYaw = 0.0; // World Three.js X/Z & yaw
+    let simPitch = 0.0, simRoll = 0.0, curMuB = 90.0, curMuD = 42.0;
+    let pwmL = 204, pwmR = 204;
 
-      for (const lr of legRigs) {
-        const sol = solveKlannV7(lr.cx, Z_CRK, theta + (lr.phDeg * Math.PI) / 180, lr.dirX);
-        const flipM = (lr.dirX > 0);
-        placeSymLink(lr.crk,  lr.cx, Z_CRK, Math.atan2(sol.A[1] - Z_CRK, sol.A[0] - lr.cx), lr.yS, lr.yp1, false);
-        placeSymLink(lr.lowR, sol.O6[0], sol.O6[1], Math.atan2(sol.B[1] - sol.O6[1], sol.B[0] - sol.O6[0]), lr.yS, lr.yp1, false);
-        placeFlatLink(lr.coup, sol.A[0], sol.A[1], Math.atan2(sol.B[1] - sol.A[1], sol.B[0] - sol.A[0]), lr.yS, lr.yp2, flipM);
-        placeFlatLink(lr.leg,  sol.D[0], sol.D[1], Math.atan2(sol.C[1] - sol.D[1], sol.C[0] - sol.D[0]), lr.yS, lr.yp3, flipM);
-        placeSymLink(lr.upR,  sol.O4[0], sol.O4[1], Math.atan2(sol.D[1] - sol.O4[1], sol.D[0] - sol.O4[0]), lr.yS, lr.yp4, true);
-
-        lr.pins.A.position.set(sol.A[0], 0, sol.A[1]);
-        lr.pins.B.position.set(sol.B[0], 0, sol.B[1]);
-        lr.pins.C.position.set(sol.C[0], 0, sol.C[1]);
-        lr.pins.D.position.set(sol.D[0], 0, sol.D[1]);
-
-        const st = sol.P[1] <= CFG.tip_radius_mm + 1.3;
-        lr.ring.visible = st;
-        if (st) { const w = cadToThree(sol.P[0], lr.footY, 0.35); lr.ring.position.copy(w); stancePts.push(w); }
-        lr.ind.classList.toggle('stance', st);
-      }
-
-      if (stancePts.length >= 3 && document.getElementById('chk-poly').checked) {
-        const cx = stancePts.reduce((a, p) => a + p.x, 0) / stancePts.length;
-        const cz = stancePts.reduce((a, p) => a + p.z, 0) / stancePts.length;
-        stancePts.sort((a, b) => Math.atan2(a.z - cz, a.x - cx) - Math.atan2(b.z - cz, b.x - cx));
-        const verts = [];
-        for (let i = 1; i < stancePts.length - 1; i++) {
-          verts.push(stancePts[0].x,0,stancePts[0].z, stancePts[i].x,0,stancePts[i].z, stancePts[i+1].x,0,stancePts[i+1].z);
-        }
-        polyGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-        polyOutline.geometry.setFromPoints(stancePts.map(p => new THREE.Vector3(p.x, 0, p.z)));
-        polyMesh.visible = true; polyOutline.visible = true;
-      } else {
-        polyMesh.visible = false; polyOutline.visible = false;
-      }
-
-      const degMod = (((theta * 180) / Math.PI) % 360 + 360) % 360;
-      document.getElementById('theta-val').textContent = `θ = ${degMod.toFixed(1)}° | N20: ${Math.round(rpm * RATIO_TOT)} RPM`;
-      const distM = traveledMM / 1000;
-      document.getElementById('dist-val').textContent = `Recorrido pista: ${distM.toFixed(2)} m`;
-      document.getElementById('lap-pct').textContent = `${Math.min(100, (distM / 12) * 100).toFixed(0)}% de 12 m`;
+    function getMotorCmds() {
+      // FMEA F1: Automatic low-voltage cutoff at <= 9.95 V (STBY = LOW!)
+      if (vbat <= 9.95) return { mode: 'LOW_BATT', l: 0, r: 0, stby: false };
+      if (driveCmd === 'SWEEP') return { mode: 'SWEEP_360', l: 90, r: 90, stby: true };
+      const mag = Math.round((pwmPct / 100) * 255);
+      if (driveCmd === 'STOP' || mag === 0) return { mode: 'STOP', l: 0, r: 0, stby: false };
+      if (driveCmd === 'FORWARD') return { mode: 'FORWARD', l: +mag, r: +mag, stby: true };
+      if (driveCmd === 'REVERSE') return { mode: 'REVERSE', l: -mag, r: -mag, stby: true };
+      if (driveCmd === 'LEFT')    return { mode: 'TURN_L',  l: -Math.round(mag * 0.85), r: +mag, stby: true };
+      if (driveCmd === 'RIGHT')   return { mode: 'TURN_R',  l: +mag, r: -Math.round(mag * 0.85), stby: true };
+      return { mode: 'STOP', l: 0, r: 0, stby: false };
     }
 
-    const btnPlay = document.getElementById('btn-play');
-    btnPlay.addEventListener('click', () => { playing = !playing; btnPlay.textContent = playing ? '⏸ Pausar' : '▶ Reanudar'; btnPlay.classList.toggle('active', playing); });
-    document.getElementById('btn-step').addEventListener('click', () => { playing = false; btnPlay.textContent = '▶ Reanudar'; btnPlay.classList.remove('active'); thetaRad += (15 * Math.PI) / 180; updateKinematics(thetaRad); });
-    const btnMode = document.getElementById('btn-mode');
-    btnMode.addEventListener('click', () => { walkingMode = !walkingMode; btnMode.textContent = walkingMode ? '🏃 Caminando' : '🔧 Banco Fijo'; });
+    function updateKinematics(thL, thR, exp) {
+      // Explode offsets along Y (mm) per radial layer
+      const yOffBankA = exp * 8.0;
+      const yOffWallA = exp * 22.0;
+      const yOffGear  = exp * 33.0;
+      const yOffWallB = exp * 44.0;
+      const yOffBankB = exp * 58.0;
 
-    const rpmSlider = document.getElementById('rpm-slider');
-    const updateSpeedUI = () => {
-      rpm = Number(rpmSlider.value);
-      document.getElementById('rpm-label').textContent = `${rpm} RPM`;
-      document.getElementById('speed-label').textContent = `${(((rpm / 60) * ADV_REAL_MM) / 10).toFixed(2)} cm/s`;
+      // Update Z-exploded decks & PCBs
+      for (const item of explodeZItems) item.obj.position.z = item.baseZ + exp * item.dzMax;
+      for (const item of explodeYItems) item.obj.position.y = item.baseY + item.yS * exp * item.dyMax;
+
+      // Update 4 Truss Walls
+      for (const w of wallRigs) {
+        const yOff = w.bossesInward ? yOffWallA : yOffWallB;
+        placeTrussWall(w.mesh, CFG.ground_clearance, w.yS, w.band, w.bossesInward, yOff);
+      }
+
+      // Update 6 Single-Stage Gears (independent Left & Right!)
+      for (const g of gearRigs) {
+        const th = g.yS > 0 ? thL : thR;
+        placeSymLink(g.mesh, g.ox, g.oz, th * g.ratio + g.phaseOff, g.yS, g.band, false, yOffGear);
+      }
+
+      // Update All 8 Klann Legs
+      let minMuB = 180, minMuD = 180;
+      for (const lr of legRigs) {
+        const th = lr.yS > 0 ? thL : thR;
+        const sol = solveKlannV8(lr.xc, Z_CRK, th + (lr.phDeg * Math.PI) / 180, lr.dirX);
+        minMuB = Math.min(minMuB, sol.muB);
+        minMuD = Math.min(minMuD, sol.muD);
+
+        const yOff = lr.isA ? yOffBankA : yOffBankB;
+        const flipM = (lr.dirX > 0);
+        placeSymLink(lr.crk,  lr.xc, Z_CRK, Math.atan2(sol.A[1] - Z_CRK, sol.A[0] - lr.xc), lr.yS, lr.yp1, lr.isA, yOff);
+        placeSymLink(lr.lowR, sol.O6[0], sol.O6[1], Math.atan2(sol.B[1] - sol.O6[1], sol.B[0] - sol.O6[0]), lr.yS, lr.yp1, lr.isA, yOff);
+        placeFlatLink(lr.coup, sol.A[0], sol.A[1], Math.atan2(sol.B[1] - sol.A[1], sol.B[0] - sol.A[0]), lr.yS, lr.yp2, flipM, yOff);
+        placeFlatLink(lr.leg,  sol.D[0], sol.D[1], Math.atan2(sol.C[1] - sol.D[1], sol.C[0] - sol.D[0]), lr.yS, lr.yp3, flipM, yOff);
+        placeSymLink(lr.upR,  sol.O4[0], sol.O4[1], Math.atan2(sol.D[1] - sol.O4[1], sol.D[0] - sol.O4[0]), lr.yS, lr.yp4, !lr.isA, yOff);
+
+        const pinYShift = lr.yS * yOff;
+        lr.pins.A.position.set(sol.A[0], pinYShift, sol.A[1]);
+        lr.pins.B.position.set(sol.B[0], pinYShift, sol.B[1]);
+        lr.pins.C.position.set(sol.C[0], pinYShift, sol.C[1]);
+        lr.pins.D.position.set(sol.D[0], pinYShift, sol.D[1]);
+
+        const isStance = sol.P[1] <= CFG.tip_radius_mm + 1.3;
+        lr.ring.visible = isStance && exp < 0.05;
+        if (lr.ring.visible) lr.ring.position.set(sol.P[0], 0.45, -lr.footY);
+        if (lr.ind) lr.ind.classList.toggle('stance', isStance);
+      }
+      curMuB = minMuB;
+      curMuD = minMuD;
+    }
+
+    // =========================================================================
+    // 6. LIVE 128x64 SSD1306 OLED RENDERER & 360° COLLISION RADAR
+    // =========================================================================
+    const radarCanvas = document.getElementById('radar-360');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    function drawRadar360(thL, thR) {
+      const ctx = radarCtx;
+      ctx.clearRect(0, 0, 116, 116);
+      // Full green 360° verified safe ring
+      ctx.strokeStyle = 'rgba(34, 197, 94, 0.25)';
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(58, 58, 44, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(58, 58, 44, 0, Math.PI * 2); ctx.stroke();
+
+      // Left & Right Crank needles
+      const drawNeedle = (ang, col, r) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(58, 58);
+        ctx.lineTo(58 + r * Math.cos(ang), 58 - r * Math.sin(ang));
+        ctx.stroke();
+      };
+      drawNeedle(thL, '#38bdf8', 38);
+      drawNeedle(thR, '#f59e0b', 30);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const deg = ((thL * 180 / Math.PI) % 360 + 360) % 360;
+      ctx.fillText(`${Math.round(deg)}°`, 58, 58);
+    }
+
+    function drawOLED(cmd) {
+      const ctx = oledCtx;
+      ctx.fillStyle = '#02060d';
+      ctx.fillRect(0, 0, 256, 128);
+
+      // Top yellow band (rows 0..31 -> typical bicolor 0.96" SSD1306!)
+      const isCrit = vbat <= 9.95;
+      const isWarn = vbat <= 10.50 && !isCrit;
+      ctx.fillStyle = isCrit ? '#ff4444' : '#facc15';
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`KLANN V8  ${cmd.mode}`, 6, 20);
+
+      // Battery icon + percentage on top right
+      const pct = Math.max(0, Math.min(100, Math.round(((vbat - 9.9) / (12.6 - 9.9)) * 100)));
+      ctx.strokeStyle = isCrit ? '#ff4444' : '#facc15';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(210, 6, 36, 16);
+      ctx.fillRect(246, 10, 4, 8);
+      ctx.fillRect(213, 9, Math.round(30 * pct / 100), 10);
+
+      ctx.strokeStyle = '#1e3a5f';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(256, 30); ctx.stroke();
+
+      // Bottom cyan zone (rows 32..127)
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText(`BAT:${vbat.toFixed(2)}V (${pct}%)`, 6, 52);
+
+      if (isCrit) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(6, 62, 244, 24);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText('!! CORTE 3S: STBY=LOW !!', 14, 79);
+      } else if (isWarn) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText('WARN: BATERIA 3S BAJA!', 6, 74);
+      } else {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '15px monospace';
+        ctx.fillText(`IMU P:${simPitch >= 0 ? '+' : ''}${simPitch.toFixed(1)} R:${simRoll >= 0 ? '+' : ''}${simRoll.toFixed(1)}`, 6, 74);
+      }
+
+      // PWM L & R bars
+      const drawPwmBar = (lbl, val, y) => {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '14px monospace';
+        ctx.fillText(`${lbl}:${val >= 0 ? '+' : ''}${String(val).padStart(3, ' ')}`, 6, y);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeRect(92, y - 12, 156, 13);
+        const cxBar = 170;
+        const w = Math.round((Math.abs(val) / 255) * 74);
+        ctx.fillStyle = val >= 0 ? '#38bdf8' : '#f59e0b';
+        ctx.fillRect(val >= 0 ? cxBar : cxBar - w, y - 10, w, 9);
+      };
+      drawPwmBar('L', cmd.l, 100);
+      drawPwmBar('R', cmd.r, 120);
+
+      oledTex.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 7. UI EVENT BINDINGS
+    // =========================================================================
+    const dpadBtns = {
+      FORWARD: document.getElementById('btn-fwd'),
+      REVERSE: document.getElementById('btn-rev'),
+      LEFT:    document.getElementById('btn-left'),
+      RIGHT:   document.getElementById('btn-right'),
+      STOP:    document.getElementById('btn-stop'),
     };
-    rpmSlider.addEventListener('input', updateSpeedUI);
-    updateSpeedUI();
+    function setDriveCmd(cmd) {
+      driveCmd = cmd;
+      Object.entries(dpadBtns).forEach(([k, b]) => b.classList.toggle('active', k === cmd));
+      document.getElementById('btn-sweep').classList.toggle('amber-active', cmd === 'SWEEP');
+    }
+    Object.entries(dpadBtns).forEach(([k, b]) => b.addEventListener('click', () => setDriveCmd(k)));
 
-    document.getElementById('chk-walls').addEventListener('change', e => { for (const n of wallNodes) n.visible = e.target.checked; });
-    document.getElementById('chk-caps').addEventListener('change', e => { for (const n of capNodes) n.visible = e.target.checked; });
-    document.getElementById('chk-elec').addEventListener('change', e => { for (const n of elecNodes) n.visible = e.target.checked; });
-    document.getElementById('chk-box').addEventListener('change', e => limitGroup.visible = e.target.checked);
-    document.getElementById('chk-trails').addEventListener('change', e => trailsGroup.visible = e.target.checked);
-    document.getElementById('chk-poly').addEventListener('change', () => { if (CFG) updateKinematics(thetaRad); });
-    document.getElementById('chk-xray').addEventListener('change', e => {
-      for (const m of [matChassis, matDeck, matWall]) { m.transparent = e.target.checked; m.opacity = e.target.checked ? 0.22 : 1.0; m.needsUpdate = true; }
+    document.getElementById('btn-sweep').addEventListener('click', () => {
+      setDriveCmd(driveCmd === 'SWEEP' ? 'STOP' : 'SWEEP');
     });
 
-    const camPresets = {
-      iso:     { pos: [175, 118, 185], target: [0, 44, 0] },
-      side:    { pos: [0, 48, 250],    target: [0, 44, 0] },
-      gearbox: { pos: [-45, 72, -100], target: [0, 54, -22] },
-      oled:    { pos: [160, 75, 65],   target: [35, 56, 0] },
-    };
-    document.querySelectorAll('[data-cam]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const c = camPresets[btn.dataset.cam];
-        camera.position.set(...c.pos); controls.target.set(...c.target); controls.update();
+    const btnWalk = document.getElementById('btn-walk');
+    btnWalk.addEventListener('click', () => {
+      walkingArena = !walkingArena;
+      btnWalk.classList.toggle('active', walkingArena);
+      btnWalk.textContent = walkingArena ? '🏃 Caminar en Pista' : '🔧 Modo Banco';
+    });
+
+    document.getElementById('btn-reset-pos').addEventListener('click', () => {
+      robotX = 0; robotZ = 0; robotYaw = 0;
+      worldPivot.position.set(0, 0, 0);
+      worldPivot.rotation.set(0, 0, 0);
+      controls.target.set(0, 48, 0);
+    });
+
+    const pwmSlider = document.getElementById('pwm-slider');
+    pwmSlider.addEventListener('input', () => {
+      pwmPct = Number(pwmSlider.value);
+      document.getElementById('pwm-label').textContent = `${pwmPct}% (PWM ${Math.round(pwmPct * 2.55)})`;
+    });
+
+    const vbatSlider = document.getElementById('vbat-slider');
+    const battAlert = document.getElementById('batt-alert');
+    function updateBatteryUI() {
+      vbat = Number(vbatSlider.value);
+      pcbSim.setBatteryVoltageManual(vbat);
+      const vCell = vbat / 3.0;
+      const vAdc = vbat * (27.0 / 127.0);
+      const lbl = document.getElementById('vbat-label');
+      lbl.textContent = `${vbat.toFixed(2)} V (${vCell.toFixed(2)} V/cel)`;
+      lbl.style.color = vbat <= 9.95 ? '#f87171' : (vbat <= 10.50 ? '#fbbf24' : '#4ade80');
+      document.getElementById('vadc-label').textContent = `ADC GPIO4: ${vAdc.toFixed(2)} V`;
+
+      if (vbat <= 9.95) {
+        battAlert.className = 'batt-alert crit';
+        battAlert.textContent = '⚠ CORTE AUTOMÁTICO LiPo 3S (≤ 9.9 V): STBY = LOW — MOTORES DETENIDOS';
+      } else if (vbat <= 10.50) {
+        battAlert.className = 'batt-alert warn';
+        battAlert.textContent = '⚡ ALERTA BATERÍA 3S BAJA (≤ 10.5 V / 3.5 V por celda): RECARGAR PRONTO';
+      } else {
+        battAlert.className = 'batt-alert';
+        battAlert.textContent = '';
+      }
+    }
+    vbatSlider.addEventListener('input', updateBatteryUI);
+    updateBatteryUI();
+
+    // =========================================================================
+    // 7B. LIVE PCB ELECTRICAL SIMULATOR UI, FAULT INJECTOR & 2D/3D CLICK INSPECTOR
+    // =========================================================================
+    const pcbSimView = document.getElementById('pcb-sim-view');
+    const tab3dBtn = document.getElementById('tab-3d');
+    const tabPcbBtn = document.getElementById('tab-pcb');
+    const pcb2dCanvas = document.getElementById('pcb-2d-canvas');
+    const scopeCanvas = document.getElementById('scope-4ch-canvas');
+    const toast3d = document.getElementById('pcb-3d-toast');
+    let toast3dRef = null;
+
+    function setActiveTab(tab) {
+      activeTab = tab;
+      tab3dBtn.classList.toggle('active', tab === '3d');
+      tabPcbBtn.classList.toggle('active', tab === 'pcb');
+      pcbSimView.classList.toggle('open', tab === 'pcb');
+      if (tab === 'pcb') toast3d.classList.remove('show');
+    }
+    tab3dBtn.addEventListener('click', () => setActiveTab('3d'));
+    tabPcbBtn.addEventListener('click', () => setActiveTab('pcb'));
+    document.getElementById('t3d-close').addEventListener('click', () => { toast3dRef = null; toast3d.classList.remove('show'); });
+    document.getElementById('t3d-open-pcb').addEventListener('click', () => setActiveTab('pcb'));
+
+    const COMP_LIST = ['U1','U2','U3','U4','J_BAT','SW1','C2','C3','D1','R1','R2','R3','C1','J_OLED','J_MOT_A','J_MOT_B'];
+    function initCompChips() {
+      const box = document.getElementById('comp-chips');
+      box.innerHTML = '';
+      COMP_LIST.forEach(ref => {
+        const b = document.createElement('button');
+        b.className = 'comp-chip' + (ref === pcbSim.selectedRef ? ' sel' : '');
+        b.textContent = ref;
+        b.dataset.ref = ref;
+        b.addEventListener('click', () => selectPcbComponent(ref));
+        box.appendChild(b);
       });
+    }
+    initCompChips();
+
+    function selectPcbComponent(ref) {
+      pcbSim.selectedRef = ref;
+      document.querySelectorAll('#comp-chips .comp-chip').forEach(b => b.classList.toggle('sel', b.dataset.ref === ref));
+      updateInspectorUI();
+    }
+
+    function updateInspectorUI() {
+      const info = pcbSim.inspectComponent(pcbSim.selectedRef);
+      document.getElementById('insp-title').textContent = `${pcbSim.selectedRef} — ${info.name}`;
+      document.getElementById('insp-nodes').textContent = info.nodes;
+      document.getElementById('insp-curr').textContent = info.current;
+      document.getElementById('insp-pwr').textContent = info.power;
+      document.getElementById('insp-temp').textContent = info.temp;
+      document.getElementById('insp-note').textContent = info.note;
+      const bdg = document.getElementById('insp-badge');
+      bdg.textContent = info.status;
+      bdg.className = `status-badge ${info.level}`;
+
+      if (toast3dRef && activeTab === '3d') {
+        const ti = pcbSim.inspectComponent(toast3dRef);
+        document.getElementById('t3d-title').textContent = `${toast3dRef} — ${ti.name}`;
+        document.getElementById('t3d-body').innerHTML = `${ti.nodes}<br/>I: ${ti.current} &nbsp;|&nbsp; P: ${ti.power} &nbsp;|&nbsp; T: ${ti.temp}<br/><span style="color:#94a3b8">${ti.note}</span>`;
+        const tb = document.getElementById('t3d-badge');
+        tb.textContent = ti.status; tb.className = `status-badge ${ti.level}`;
+      }
+    }
+
+    // 2D PCB Click-to-Inspect
+    pcb2dCanvas.addEventListener('click', (e) => {
+      const ref = pcbSim.hitTestPCB2D(pcb2dCanvas, e.clientX, e.clientY);
+      if (ref) selectPcbComponent(ref);
+    });
+
+    // 3D PCB Click-to-Inspect (Three.js Raycaster)
+    const raycaster = new THREE.Raycaster();
+    const mouseNdc = new THREE.Vector2();
+    let ptrDown = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => { ptrDown = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (activeTab !== '3d') return;
+      if (Math.hypot(e.clientX - ptrDown.x, e.clientY - ptrDown.y) > 6) return;
+      mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouseNdc, camera);
+      const hits = raycaster.intersectObjects(clickable3D, false);
+      if (hits.length > 0 && hits[0].object.userData.pcbRef) {
+        toast3dRef = hits[0].object.userData.pcbRef;
+        selectPcbComponent(toast3dRef);
+        toast3d.classList.add('show');
+      }
+    });
+
+    // Fault Injector Controls
+    const syncFaultBtns = () => {
+      const f = pcbSim.faults;
+      const bSw = document.getElementById('flt-sw1');
+      bSw.textContent = f.sw1On ? '🔘 SW1: ON' : '⭕ SW1: OFF';
+      bSw.className = 'fault-btn ' + (f.sw1On ? 'on-ok' : 'on-warn');
+      document.getElementById('flt-stall').className   = 'fault-btn' + (f.stall ? ' on-err' : '');
+      document.getElementById('flt-lowbatt').className = 'fault-btn' + (f.lowBatt ? ' on-err' : '');
+      document.getElementById('flt-noc2').className    = 'fault-btn' + (f.noC2 ? ' on-err' : '');
+      document.getElementById('flt-usb').className     = 'fault-btn' + (f.usbConnected ? ' on-ok' : '');
+      document.getElementById('flt-emi').className     = 'fault-btn' + (f.noMotorCaps ? ' on-warn' : '');
+    };
+    document.getElementById('flt-sw1').addEventListener('click', () => { pcbSim.triggerFault('sw1On', !pcbSim.faults.sw1On); syncFaultBtns(); selectPcbComponent('SW1'); });
+    document.getElementById('flt-stall').addEventListener('click', () => { pcbSim.triggerFault('stall', !pcbSim.faults.stall); syncFaultBtns(); selectPcbComponent('U2'); });
+    document.getElementById('flt-lowbatt').addEventListener('click', () => {
+      const next = !pcbSim.faults.lowBatt;
+      pcbSim.triggerFault('lowBatt', next);
+      vbatSlider.value = next ? '9.90' : '11.80';
+      vbat = Number(vbatSlider.value);
+      syncFaultBtns(); selectPcbComponent('J_BAT');
+    });
+    document.getElementById('flt-noc2').addEventListener('click', () => { pcbSim.triggerFault('noC2', !pcbSim.faults.noC2); syncFaultBtns(); selectPcbComponent('C2'); });
+    document.getElementById('flt-usb').addEventListener('click', () => { pcbSim.triggerFault('usbConnected', !pcbSim.faults.usbConnected); syncFaultBtns(); selectPcbComponent('D1'); });
+    document.getElementById('flt-emi').addEventListener('click', () => { pcbSim.triggerFault('noMotorCaps', !pcbSim.faults.noMotorCaps); syncFaultBtns(); selectPcbComponent('J_MOT_A'); });
+    document.getElementById('pcb-drv-fwd').addEventListener('click', () => { setDriveCmd('FORWARD'); document.getElementById('pcb-drv-fwd').className='fault-btn on-ok'; document.getElementById('pcb-drv-stop').className='fault-btn'; });
+    document.getElementById('pcb-drv-stop').addEventListener('click', () => { setDriveCmd('STOP'); document.getElementById('pcb-drv-stop').className='fault-btn on-warn'; document.getElementById('pcb-drv-fwd').className='fault-btn'; });
+    document.getElementById('pcb-scope-pause').addEventListener('click', (e) => {
+      pcbSim.scope.paused = !pcbSim.scope.paused;
+      e.target.textContent = pcbSim.scope.paused ? '▶ Reanudar Scope' : '⏸ Pausar Scope';
+      e.target.className = 'fault-btn' + (pcbSim.scope.paused ? ' on-warn' : '');
+    });
+
+    // Transparency (X-Ray) Toggle
+    const btnXray = document.getElementById('btn-xray');
+    function applyXray(on) {
+      xrayOn = on;
+      btnXray.classList.toggle('active', on);
+      [matChassis, matDeck, matWall].forEach(m => {
+        m.transparent = on;
+        m.opacity = on ? 0.24 : 1.0;
+        m.depthWrite = !on;
+        m.needsUpdate = true;
+      });
+    }
+    btnXray.addEventListener('click', () => applyXray(!xrayOn));
+
+    // Exploded View Toggle + Slider
+    const btnExplode = document.getElementById('btn-explode');
+    const expSlider = document.getElementById('exp-slider');
+    const expPctLbl = document.getElementById('exp-pct');
+    function setExplode(valPct) {
+      explodeTarget = valPct / 100.0;
+      expSlider.value = valPct;
+      expPctLbl.textContent = `${Math.round(valPct)}%`;
+      btnExplode.classList.toggle('amber-active', valPct > 5);
+    }
+    btnExplode.addEventListener('click', () => setExplode(explodeTarget > 0.5 ? 0 : 100));
+    expSlider.addEventListener('input', () => setExplode(Number(expSlider.value)));
+
+    // Layer Checkboxes
+    document.getElementById('chk-labels').addEventListener('change', (e) => {
+      labelSprites.forEach(s => { s.visible = e.target.checked; });
+    });
+    document.getElementById('chk-trails').addEventListener('change', (e) => { trailsGroup.visible = e.target.checked; });
+    document.getElementById('chk-caps').addEventListener('change', (e) => { capNodes.forEach(n => { n.visible = e.target.checked; }); });
+    document.getElementById('chk-box').addEventListener('change', (e) => { limitGroup.visible = e.target.checked; });
+
+    // Camera Presets
+    const camPresets = {
+      iso:   { pos: [170, 125, 175], tgt: [0, 48, 0] },
+      gears: { pos: [35,  72, -112], tgt: [0, 52, -40] },
+      elec:  { pos: [-55, 138, 65],  tgt: [0, 76, 0] },
+      oled:  { pos: [155, 78,  18],  tgt: [48, 62, 0] },
+      side:  { pos: [0,   52,  215], tgt: [0, 44, 0] },
+    };
+    const camBtns = document.querySelectorAll('[data-cam]');
+    camBtns.forEach(b => b.addEventListener('click', () => {
+      const p = camPresets[b.dataset.cam];
+      if (!p) return;
+      camBtns.forEach(x => x.classList.toggle('active', x === b));
+      camera.position.set(robotX + p.pos[0], p.pos[1], robotZ + p.pos[2]);
+      controls.target.set(robotX + p.tgt[0], p.tgt[1], robotZ + p.tgt[2]);
+      if (b.dataset.cam === 'gears' || b.dataset.cam === 'elec') {
+        if (!xrayOn) applyXray(true);
+      }
+    }));
+
+    // Keyboard Controls (W/A/S/D + Arrows + Space)
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp')    setDriveCmd('FORWARD');
+      if (k === 's' || e.key === 'ArrowDown')  setDriveCmd('REVERSE');
+      if (k === 'a' || e.key === 'ArrowLeft')  setDriveCmd('LEFT');
+      if (k === 'd' || e.key === 'ArrowRight') setDriveCmd('RIGHT');
+      if (k === ' ') { e.preventDefault(); setDriveCmd('STOP'); }
     });
 
     window.addEventListener('resize', () => {
@@ -861,25 +1650,141 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const clock = new THREE.Clock();
-    function animate() {
+    // =========================================================================
+    // 8. MAIN ANIMATION LOOP (60 FPS KINEMATICS + DIFFERENTIAL PHYSICS + OLED)
+    // =========================================================================
+    let lastT = performance.now();
+    let hudTimer = 0;
+
+    function animate(now) {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      if (playing && legRigs.length > 0) {
-        thetaRad += ((rpm * 2 * Math.PI) / 60) * dt;
-        const vMMS = (rpm / 60) * ADV_REAL_MM;
-        if (walkingMode) { traveledMM += vMMS * dt; gridGroup.position.x = -(traveledMM % 20); }
-        updateKinematics(thetaRad);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      // Smooth explode interpolation
+      explodeCur += (explodeTarget - explodeCur) * Math.min(1, dt * 8.5);
+
+      if (CFG) {
+        const cmd = getMotorCmds();
+        pwmL = cmd.l; pwmR = cmd.r;
+
+        // Advance element-by-element PCB electrical & electromechanical ODE physics!
+        const oledLitEst = (pcbSim.v3v3 > 2.75 && !pcbSim.brownout) ? (0.20 + (Math.abs(pwmL) + Math.abs(pwmR)) / 1800) : 0.0;
+        const elec = pcbSim.step(dt, pwmL, pwmR, simPitch, simRoll, oledLitEst);
+
+        const maxCrankRpmL = KIN.crank_rpm_nominal * elec.motorScaleL;
+        const maxCrankRpmR = KIN.crank_rpm_nominal * elec.motorScaleR;
+        const rpmL = (pwmL / 255) * maxCrankRpmL;
+        const rpmR = (pwmR / 255) * maxCrankRpmR;
+
+        const dThL = (rpmL / 60) * 2 * Math.PI * dt;
+        const dThR = (rpmR / 60) * 2 * Math.PI * dt;
+        thetaL += dThL;
+        thetaR += dThR;
+
+        // Differential locomotion on floor when walkingArena && not exploded
+        const vL_mm = (dThL / (2 * Math.PI)) * ADV_REAL_MM;
+        const vR_mm = (dThR / (2 * Math.PI)) * ADV_REAL_MM;
+        const vAvg = 0.5 * (vL_mm + vR_mm);
+        const trackWidth = 104.0; // Effective lateral foot track (mm)
+        const dYaw = (vR_mm - vL_mm) / trackWidth;
+
+        if (walkingArena && explodeCur < 0.08) {
+          robotYaw += dYaw;
+          robotX += Math.cos(robotYaw) * vAvg;
+          robotZ -= Math.sin(robotYaw) * vAvg;
+          if (Math.hypot(robotX, robotZ) > 460) {
+            robotX *= 0.995; robotZ *= 0.995;
+          }
+          worldPivot.position.set(robotX, 0, robotZ);
+          worldPivot.rotation.y = robotYaw;
+          controls.target.x += (robotX - controls.target.x) * Math.min(1, dt * 5);
+          controls.target.z += (robotZ - controls.target.z) * Math.min(1, dt * 5);
+        } else {
+          worldPivot.position.set(0, 0, 0);
+          worldPivot.rotation.y = 0;
+        }
+
+        const moving = (Math.abs(rpmL) + Math.abs(rpmR)) > 2;
+        const pitchTarget = moving ? (Math.sin(thetaL * 2) * 1.4 + (vAvg > 0 ? -0.9 : 0.9)) : 0.0;
+        const rollTarget  = moving ? (Math.cos(thetaL - thetaR) * 1.1 + (pwmR - pwmL) * 0.008) : 0.0;
+        simPitch += (pitchTarget - simPitch) * Math.min(1, dt * 10);
+        simRoll  += (rollTarget - simRoll) * Math.min(1, dt * 10);
+        robotRoot.rotation.z = (simPitch * Math.PI) / 180;
+        robotRoot.rotation.y = (simRoll * Math.PI) / 180;
+
+        updateKinematics(thetaL, thetaR, explodeCur);
+
+        // Render interactive 2D PCB + 4-channel oscilloscope at 60 FPS when PCB tab is open
+        if (activeTab === 'pcb') {
+          pcbSim.renderPCB2D(pcb2dCanvas, now / 1000);
+          pcbSim.renderOscilloscope(scopeCanvas);
+        }
+
+        hudTimer += dt;
+        if (hudTimer >= 0.06) {
+          hudTimer = 0;
+          drawOLED({ ...cmd, stby: elec.stbyHigh });
+          drawRadar360(thetaL, thetaR);
+
+          const speedCms = Math.abs(vAvg / Math.max(dt, 1e-4)) / 10.0;
+          document.getElementById('rpm-live').textContent = `Cigüeñal: L ${rpmL >= 0 ? '+' : ''}${Math.round(rpmL)} / R ${rpmR >= 0 ? '+' : ''}${Math.round(rpmR)} RPM`;
+          document.getElementById('vel-live').textContent = `${speedCms.toFixed(1)} cm/s`;
+          document.getElementById('mu-live').textContent = `μB: ${curMuB.toFixed(1)}° | μD: ${curMuD.toFixed(1)}° (0 colisiones)`;
+          document.getElementById('imu-pr').textContent = `${simPitch >= 0 ? '+' : ''}${simPitch.toFixed(1)}° / ${simRoll >= 0 ? '+' : ''}${simRoll.toFixed(1)}°`;
+          const yawDeg = (((robotYaw * 180 / Math.PI) % 360) + 360) % 360;
+          document.getElementById('imu-yaw').textContent = `Yaw (Heading): ${yawDeg.toFixed(1)}°`;
+
+          const tbEl = document.getElementById('tb-state');
+          tbEl.textContent = elec.brownout ? 'BROWNOUT MCU!' : (elec.stbyHigh ? 'STBY: HIGH (Activo)' : 'STBY: LOW (Corte)');
+          tbEl.style.color = elec.stbyHigh && !elec.brownout ? '#4ade80' : '#f87171';
+
+          const iEstMa = Math.max(1, elec.iBatMa);
+          const runtimeMin = Math.round((440 / iEstMa) * 60);
+          document.getElementById('curr-est').textContent = `I_3S: ${elec.iBatMa} mA • ~${runtimeMin} min`;
+
+          // Top mode bar live electrical pills
+          document.getElementById('top-pill-vm').textContent = `VM: ${elec.vM.toFixed(2)}V`;
+          const p33 = document.getElementById('top-pill-33');
+          p33.textContent = elec.brownout ? `3.3V: ${elec.v3v3.toFixed(2)}V ⚠` : `3.3V: ${elec.v3v3.toFixed(2)}V`;
+          p33.style.color = elec.brownout ? '#f87171' : '#38bdf8';
+          document.getElementById('top-pill-ib').textContent = `I_3S: ${elec.iBatMa}mA`;
+
+          // Update inspector, power chain cards, and I2C 400kHz bus log
+          updateInspectorUI();
+          if (activeTab === 'pcb') {
+            const sagMv = Math.max(0, Math.round(((pcbSim.faults.lowBatt ? 9.72 : pcbSim.vOc) - pcbSim.vBat) * 1000));
+            document.getElementById('ch-bat').textContent = `${pcbSim.vBat.toFixed(2)} V`;
+            document.getElementById('ch-bat-sub').textContent = `Sag: ${sagMv} mV • ${(pcbSim.soc*100).toFixed(0)}%`;
+            document.getElementById('ch-vm').textContent = `${pcbSim.vM.toFixed(2)} V`;
+            document.getElementById('ch-vm-sub').textContent = `Riz: ${(pcbSim.vMRipple*1000).toFixed(0)} mVpp`;
+            const c33 = document.getElementById('ch-33');
+            c33.textContent = `${pcbSim.v3v3.toFixed(2)} V`;
+            c33.style.color = pcbSim.brownout ? '#f87171' : '#38bdf8';
+            document.getElementById('ch-33-sub').textContent = pcbSim.d1ReverseBlocked ? 'D1: Bloqueo USB-C' : (pcbSim.brownout ? 'BROWNOUT <2.7V!' : `5V→${pcbSim.v5Mcu.toFixed(2)}V`);
+            document.getElementById('ch-adc').textContent = `${pcbSim.vAdc.toFixed(3)} V`;
+            document.getElementById('ch-adc-sub').textContent = `RAW ${pcbSim.adcRaw12} • τ=2.13ms`;
+            const ctb = document.getElementById('ch-tb');
+            ctb.textContent = `${pcbSim.tempTB.toFixed(1)} °C`;
+            ctb.style.color = pcbSim.tempTB > 75 ? '#f87171' : (pcbSim.tempTB > 50 ? '#fbbf24' : '#4ade80');
+            document.getElementById('ch-tb-sub').textContent = `STBY=${pcbSim.stbyHigh ? 'HIGH' : 'LOW'} (R1 10k)`;
+            const i2cSt = document.getElementById('i2c-status-lbl');
+            i2cSt.textContent = pcbSim.i2cOk ? `0x68 MPU + 0x3C OLED (${pcbSim.iOledMa.toFixed(1)}mA): ACK` : 'BUS I2C: NACK / EMI / BROWNOUT!';
+            i2cSt.style.color = pcbSim.i2cOk ? '#4ade80' : '#f87171';
+            document.getElementById('i2c-log').textContent = pcbSim.i2cFrames.join('\n');
+          }
+        }
       }
-      controls.update(); renderer.render(scene, camera);
+
+      controls.update();
+      renderer.render(scene, camera);
     }
 
-    initRobot()
-      .then(() => animate())
-      .catch((err) => {
-        console.error(err);
-        loaderText.textContent = `Error cargando archivos: ${err.message}`;
-      });
+    initRobot().catch(err => {
+      loaderText.textContent = `Error cargando V8: ${err.message}`;
+      console.error(err);
+    });
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
