@@ -287,8 +287,9 @@
 
   <!-- Top Mode Switcher Bar -->
   <div class="top-mode-bar">
-    <button id="tab-3d" class="mode-tab active">🕷️ Simulador 3D Klann V8</button>
-    <button id="tab-pcb" class="mode-tab">⚡ Simulador Eléctrico PCB en Vivo</button>
+    <button id="tab-3d" class="mode-tab active">🕷️ Simulación 3D</button>
+    <button id="tab-guide" class="mode-tab">🛠️ Guía de Armado Paso a Paso</button>
+    <button id="tab-pcb" class="mode-tab">⚡ Simulador PCB en Vivo</button>
     <span id="top-pill-vm" class="top-pill">VM: 11.80V</span>
     <span id="top-pill-33" class="top-pill" style="color:#38bdf8">3.3V: 3.30V</span>
     <span id="top-pill-ib" class="top-pill" style="color:#4ade80">I_3S: 370mA</span>
@@ -772,7 +773,7 @@
       loaderText.textContent = `Cargando /cad/${name} (${loadedAssets}/${totalAssets})...`;
     };
     const loadSTL = (file) => new Promise((resolve, reject) => {
-      loader.load(`cad/${file}?v=13`, (geo) => { bump(file); resolve(geo); }, undefined, reject);
+      loader.load(`cad/${file}?v=14`, (geo) => { bump(file); resolve(geo); }, undefined, reject);
     });
 
     let CFG = null, KIN = null, YTAB = null, BAUD = null;
@@ -828,7 +829,7 @@
     }
 
     async function initRobot() {
-      const res = await fetch('cad/spider_metrics_klann.json?v=13');
+      const res = await fetch('cad/spider_metrics_klann.json?v=14');
       if (!res.ok) throw new Error(`HTTP ${res.status} cargando /cad/spider_metrics_klann.json`);
       const data = await res.json();
       bump('spider_metrics_klann.json');
@@ -1067,7 +1068,7 @@
 
       // Load real vectorial 1-layer PCB layout for the Live Electrical Simulator
       try {
-        const pcbRes = await fetch('pcb/pcb_layout_live.json?v=13');
+        const pcbRes = { ok: false }; // layout 2D de la V8 retirado: la PCB vigente es la V13 (pcb_v13/)
         if (pcbRes.ok) {
           pcbSim.layout = await pcbRes.json();
           const a = pcbSim.layout.audit;
@@ -1204,6 +1205,8 @@
       }
 
       updateKinematics(0, 0, 0);
+      window.KLANN_PARTS = { baseM, deckM, trayM, lipoGrp, capGrp, oledGrp, pcbRoot };
+      window.dispatchEvent(new CustomEvent('klann-ready', { detail: window.KLANN_PARTS }));
       loaderOverlay.classList.add('hidden');
     }
 
@@ -1634,8 +1637,19 @@
       }
     }));
 
+    // Public hooks for the step-by-step assembly guide (assembly_guide.js)
+    window.KLANN = {
+      THREE, robotRoot, camera, controls, applyXray, setExplode, setDriveCmd, setActiveTab,
+      isXray: () => xrayOn, getExplode: () => explodeTarget,
+      getWalking: () => walkingArena, setWalking: (v) => { if (walkingArena !== v) btnWalk.click(); },
+      getDrive: () => driveCmd,
+      wallRigs, gearRigs, legRigs, capNodes, explodeZItems, explodeYItems, trailsGroup, limitGroup, matPinion,
+    };
+    window.dispatchEvent(new Event('klann-api'));
+
     // Keyboard Controls (W/A/S/D + Arrows + Space)
     window.addEventListener('keydown', (e) => {
+      if (window.__klannGuideOn) return;
       const k = e.key.toLowerCase();
       if (k === 'w' || e.key === 'ArrowUp')    setDriveCmd('FORWARD');
       if (k === 's' || e.key === 'ArrowDown')  setDriveCmd('REVERSE');
@@ -1714,6 +1728,7 @@
         robotRoot.rotation.y = (simRoll * Math.PI) / 180;
 
         updateKinematics(thetaL, thetaR, explodeCur);
+        if (window.__klannGuideTick) window.__klannGuideTick(dt, now);
 
         // Render interactive 2D PCB + 4-channel oscilloscope at 60 FPS when PCB tab is open
         if (activeTab === 'pcb') {
@@ -1786,5 +1801,7 @@
     });
     requestAnimationFrame(animate);
   </script>
+  <link rel="stylesheet" href="assembly_guide.css?v=14" />
+  <script type="module" src="assembly_guide.js?v=14"></script>
 </body>
 </html>

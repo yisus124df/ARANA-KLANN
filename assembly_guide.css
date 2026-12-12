@@ -1,0 +1,63 @@
+/* KLANN V13 - guia de armado (mismo estilo oscuro del visor) */
+#guide-panel, #guide-tools { display: none; }
+body.guide-on #guide-panel { display: flex; }
+body.guide-on #guide-tools { display: flex; }
+body.guide-on .hud-left, body.guide-on .hud-right, body.guide-on #pcb-3d-toast, body.guide-on .bottom-hint { display: none !important; }
+body.guide-on .top-pill { display: none; }
+
+#guide-panel {
+  position: fixed; top: 64px; left: 12px; bottom: 12px; width: 384px; z-index: 30;
+  flex-direction: column; gap: 8px; padding: 12px 12px 10px;
+  background: rgba(10, 15, 26, 0.92); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 14px;
+  backdrop-filter: blur(10px); color: #e2e8f0; font-size: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+.g-kicker { font-size: 9.5px; letter-spacing: 1.2px; color: #38bdf8; font-weight: 800; }
+.g-title { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; }
+#g-num { font-size: 10.5px; color: #94a3b8; font-weight: 700; }
+#g-title { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.25; }
+.g-progress { height: 5px; border-radius: 99px; background: rgba(148, 163, 184, 0.2); margin-top: 8px; overflow: hidden; }
+#g-bar { height: 100%; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width .35s ease; }
+.g-meta { display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; margin-top: 4px; }
+
+.g-timeline { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.g-timeline button {
+  width: 100%; padding: 5px 0; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.7); color: #cbd5e1; font-weight: 800; font-size: 11.5px; cursor: pointer;
+}
+.g-timeline button.done { border-color: rgba(74, 222, 128, 0.6); color: #4ade80; }
+.g-timeline button.cur { background: #38bdf8; color: #04111d; border-color: #38bdf8; }
+
+.g-body { flex: 1; overflow-y: auto; padding-right: 4px; }
+.g-sec { font-size: 9.8px; text-transform: uppercase; letter-spacing: .9px; color: #38bdf8; margin: 9px 0 5px; font-weight: 800; display: flex; justify-content: space-between; }
+.g-cnt { color: #94a3b8; }
+.g-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.g-card { display: flex; align-items: center; gap: 7px; padding: 6px 7px; border-radius: 8px; background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(148, 163, 184, 0.14); font-size: 11px; line-height: 1.25; }
+.g-card i { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); }
+.g-text { margin: 0; padding-left: 17px; line-height: 1.5; color: #cbd5e1; }
+.g-text li { margin-bottom: 4px; }
+.g-alert { margin-top: 7px; padding: 7px 9px; border-radius: 8px; font-size: 11.2px; line-height: 1.4; font-weight: 600; }
+.g-alert.warn { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.55); color: #fcd34d; }
+.g-alert.crit { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.7); color: #fca5a5; }
+.g-check { display: flex; gap: 8px; align-items: flex-start; padding: 6px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); cursor: pointer; line-height: 1.35; }
+.g-check input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: #4ade80; }
+.g-check input:checked + span { color: #86efac; text-decoration: line-through; text-decoration-color: rgba(134, 239, 172, 0.5); }
+
+.g-nav { display: grid; grid-template-columns: 1fr 1.4fr; gap: 6px; }
+.g-btn { padding: 10px 8px; border-radius: 9px; border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(30, 41, 59, 0.85); color: #e2e8f0; font-weight: 800; font-size: 12.5px; cursor: pointer; }
+.g-btn:disabled { opacity: .4; cursor: default; }
+.g-primary { background: #38bdf8; color: #04111d; border-color: #38bdf8; }
+
+#guide-tools { position: fixed; top: 64px; right: 12px; z-index: 30; flex-direction: column; gap: 6px; }
+.g-tool { padding: 8px 11px; border-radius: 9px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(10, 15, 26, 0.88); color: #e2e8f0; font-weight: 700; font-size: 11.5px; cursor: pointer; text-align: left; }
+.g-tool.active { background: rgba(245, 158, 11, 0.22); border-color: #f59e0b; color: #fde68a; }
+
+@media (max-width: 820px) {
+  #guide-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 52vh; padding: 10px; }
+  #guide-tools { top: 58px; right: 8px; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 70vw; }
+  .g-tool { padding: 7px 9px; font-size: 11px; }
+  #g-title { font-size: 14px; }
+  .g-cards { grid-template-columns: 1fr; }
+}
+
+/* barra superior con 3 modos: sin solaparse con los paneles */
+@media (max-width: 1600px) { .top-pill { display: none; } }
