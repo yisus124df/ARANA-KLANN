@@ -773,7 +773,7 @@
       loaderText.textContent = `Cargando /cad/${name} (${loadedAssets}/${totalAssets})...`;
     };
     const loadSTL = (file) => new Promise((resolve, reject) => {
-      loader.load(`cad/${file}?v=14`, (geo) => { bump(file); resolve(geo); }, undefined, reject);
+      loader.load(`cad/${file}?v=15`, (geo) => { bump(file); resolve(geo); }, undefined, reject);
     });
 
     let CFG = null, KIN = null, YTAB = null, BAUD = null;
@@ -829,7 +829,7 @@
     }
 
     async function initRobot() {
-      const res = await fetch('cad/spider_metrics_klann.json?v=14');
+      const res = await fetch('cad/spider_metrics_klann.json?v=15');
       if (!res.ok) throw new Error(`HTTP ${res.status} cargando /cad/spider_metrics_klann.json`);
       const data = await res.json();
       bump('spider_metrics_klann.json');
@@ -1801,7 +1801,7 @@
     });
     requestAnimationFrame(animate);
   </script>
-  <link rel="stylesheet" href="assembly_guide.css?v=14" />
-  <script type="module" src="assembly_guide.js?v=14"></script>
+  <link rel="stylesheet" href="assembly_guide.css?v=15" />
+  <script type="module" src="assembly_guide.js?v=15"></script>
 </body>
 </html>
