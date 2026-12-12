@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070b12" />
-  <title>ARAÑA KLANN V7 — Simulación 3D Interactiva (2× N20 1000 RPM • 3.67:1 • OLED 32°)</title>
+  <title>ARAÑA KLANN V7 + PCB V13 — Simulación 3D Interactiva (2× N20 1000 RPM • 3.67:1 • OLED 32° • LiPo 3S)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b12'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%2338bdf8'/%3E%3Cpath d='M20 26L6 16M20 32L4 32M20 38L6 48M44 26L58 16M44 32L60 32M44 38L58 48' stroke='%2310b981' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
 
   <script type="importmap">
@@ -163,6 +163,9 @@
     .spec-table td:last-child { text-align: right; font-weight: 700; color: #fff; }
     .spec-good { color: #4ade80 !important; }
 
+    .dl-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+    .dl-list a { display: block; font-size: 9.8px; color: #7dd3fc; text-decoration: none; padding: 4px 6px; border: 1px solid rgba(56,189,248,0.35); border-radius: 6px; background: rgba(56,189,248,0.08); }
+    .dl-list a:hover { background: rgba(56,189,248,0.2); color: #fff; }
     .y-table { width: 100%; border-collapse: collapse; font-size: 9.3px; margin-top: 3px; color: #cbd5e1; }
     .y-table th { text-align: left; color: var(--muted); padding: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); }
     .y-table td { padding: 2.2px 2px; border-bottom: 1px solid rgba(255,255,255,0.04); }
@@ -205,14 +208,14 @@
   <!-- Mobile Top Bar -->
   <div class="mobile-bar">
     <button id="mob-ctrl">⚙ Controles</button>
-    <div class="mobile-title-pill">KLANN V7 • 3.67:1</div>
+    <div class="mobile-title-pill">KLANN V7 • PCB V13</div>
     <button id="mob-info">📊 Métricas</button>
   </div>
 
   <!-- Left HUD -->
   <div class="hud-left" id="hud-left">
     <h1>ARAÑA KLANN V7 <span class="badge-v7">2× N20 1000 RPM • 3.67:1</span></h1>
-    <div class="subtitle">Tracción Diferencial 2 Etapas (12T→24T/12T→22T) • Patas Tuck-In Ultra-Planas • OLED 32° • Rayos Ø2 mm</div>
+    <div class="subtitle">Tracción Diferencial 2 Etapas (12T→24T/12T→22T) • Patas Tuck-In Ultra-Planas • OLED 32° • Rayos Ø2 mm • PCB V13 (LiPo 3S, 36/36 PASS)</div>
 
     <div class="status-pill">
       <span><span class="dot"></span>BOOLEANO: <span id="bool-vol">0.0000 mm³</span></span>
@@ -265,7 +268,7 @@
     <label class="toggle"><input type="checkbox" id="chk-xray" /> Chasis translúcido (ver 2× N20, 24T/12T y LiPo 2S)</label>
     <label class="toggle"><input type="checkbox" id="chk-walls" checked /> Mostrar paredes con cubos integrados Ø5.60 mm</label>
     <label class="toggle"><input type="checkbox" id="chk-caps" checked /> Mostrar rayos Ø2.0 mm + tapones collarín naranjas</label>
-    <label class="toggle"><input type="checkbox" id="chk-elec" checked /> Mostrar OLED 32° + ESP32 38p / TB6612 / Mini-360</label>
+    <label class="toggle"><input type="checkbox" id="chk-elec" checked /> Mostrar OLED 32° + ESP32-C3 / TB6612 / MP1584</label>
     <label class="toggle"><input type="checkbox" id="chk-box" checked /> Caja límite estricta 200 × 200 mm</label>
     <label class="toggle"><input type="checkbox" id="chk-trails" checked /> Trayectoria ultra-plana (&lt;1.2 mm en &gt;55% ciclo)</label>
     <label class="toggle"><input type="checkbox" id="chk-poly" checked /> Polígono de soporte tetrápode</label>
@@ -301,7 +304,7 @@
       <tr><td>Rayos bicicleta Ø2.0 mm (acero baja fricción)</td><td id="w-steel">-- g</td></tr>
       <tr><td>2× Motorreductores N20 (6V, 1000 RPM)</td><td>20.0 g</td></tr>
       <tr><td>1× LiPo 2S 850 mAh (76.5×18.5×16.5 bahía)</td><td>48.0 g</td></tr>
-      <tr><td>ESP32 38p + TB6612 + Mini-360 + MPU6050 + OLED</td><td>29.0 g</td></tr>
+      <tr><td>PCB V13: ESP32-C3 + TB6612 + MP1584 + GY-521 + OLED</td><td>29.0 g</td></tr>
       <tr><td><strong>PESO TOTAL RTR V7</strong></td><td id="w-total" class="spec-good">-- g</td></tr>
     </table>
 
@@ -314,6 +317,29 @@
       <tr><td>Pista 5 m / 12 m (@ 272.7 RPM)</td><td id="track-time" class="spec-good">-- s / -- s</td></tr>
       <tr><td>Autonomía LiPo 2S 850 mAh</td><td id="bat-time">-- min</td></tr>
     </table>
+
+    <h2>PCB KLANN V13 (1 cara B.Cu • 88.0 × 32.0 mm)</h2>
+    <table class="spec-table">
+      <tr><td>Validación independiente (DRC/ERC + netlist)</td><td class="spec-good">36/36 PASS</td></tr>
+      <tr><td>LiPo 3S 9.9–12.6 V: XT30 (J_BAT) → J_SW ≥ 3 A → F1 PTC 3 A</td><td>VM</td></tr>
+      <tr><td>Buck MP1584EN a 5.00 V + D1 1N5819 (anti-retorno USB)</td><td>5.00 V</td></tr>
+      <tr><td>Batería en OLED 0.96" (0x3C): divisor 100 kΩ / 22 kΩ en GPIO4</td><td>12.6 V → 2.27 V</td></tr>
+      <tr><td>Factor ADC • R3, C1 y R1 en Star-GND a U1.GND</td><td>× 5.5455</td></tr>
+      <tr><td>IMU GY-521 (MPU-6050) plano, alineado a X/Y • I2C GPIO5/6 a 3.3 V</td><td>400 kHz</td></tr>
+      <tr><td>STBY (GPIO7) con pull-down física R1 (PID/LQR: arranque seguro)</td><td>10 kΩ</td></tr>
+      <tr><td>Potencia VBAT/VSW/VM/motores + retorno de batería (IPC-2221, ΔT 10 °C)</td><td class="spec-good">1.50 mm • 3.21 A</td></tr>
+      <tr><td>Señal • 2× JST-XH-2P en el borde • puentes de señal</td><td>1.00 mm • 3 (≤ 9.8 mm)</td></tr>
+      <tr><td>Híbrido: solo 5 SMD en cara de cobre (R1, R2, R3, C1, C3), resto THT</td><td>Drill PTH / NPTH</td></tr>
+    </table>
+    <div class="dl-list">
+      <a href="pcb_v13/Klann_V13_1a1.pdf" target="_blank" rel="noopener">📄 PDF 1:1 (cobre + guía)</a>
+      <a href="pcb_v13/BOM.csv" download>🧾 BOM.csv (LCSC)</a>
+      <a href="pcb_v13/GUIA_ENSAMBLE_PCB_KLANN_V13.md" target="_blank" rel="noopener">🔧 Guía de ensamble</a>
+      <a href="pcb_v13/REPORTE_VALIDACION_PCB_KLANN_V13.md" target="_blank" rel="noopener">✅ Reporte 36/36 PASS</a>
+      <a href="pcb_v13/klann_v13_easyeda_pcb.json" download>🟦 EasyEDA PCB</a>
+      <a href="pcb_v13/klann_v13_easyeda_sch.json" download>🟦 EasyEDA esquemático</a>
+      <a href="pcb_v13/Klann_V13_fabricacion.zip" download>📦 Gerber + Drill PTH/NPTH + KiCad</a>
+    </div>
 
     <h2>Auditoría Booleana + Grafo Conexo (OCP)</h2>
     <div id="audit-detail" style="font-size:10.1px;line-height:1.48;color:#94a3b8;">
